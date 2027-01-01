@@ -12,16 +12,27 @@ type Measure='km'|'time'|'climb'|'runs';
   @if(now();as d){
     <dl class="figures"><div><dt>Forma física</dt><dd>{{f.integer(d.fitness)}}</dd></div><div><dt>Fatiga</dt><dd>{{f.integer(d.fatigue)}}</dd></div><div><dt>Frescura</dt><dd>{{f.signed(d.form)}}</dd></div></dl>
     <p class="lead"><b>{{state(d).label}}.</b> {{state(d).text}}</p>
+    <dl class="explain">
+      <dt>Forma física</dt><dd>Tu carga diaria media de las últimas seis semanas. Más alta significa más entreno acumulado, así que mejor si sube poco a poco. No hay un número bueno o malo: compárala solo contigo.</dd>
+      <dt>Fatiga</dt><dd>La misma media, de la última semana. Sube al apretar y baja al descansar. Alta no es mala por sí sola. Lo que importa es cuánto supera a tu forma.</dd>
+      <dt>Frescura</dt><dd>Forma menos fatiga. En positivo llegas descansado. En negativo estás cargando.</dd>
+    </dl>
+    <table class="ledger levels"><caption>Cuándo preocuparse</caption><thead><tr><th>Estado</th><th>Tu fatiga hoy</th><th>Qué hacer</th></tr></thead><tbody>
+      @for(l of levels(d.fitness);track l.name){<tr [attr.aria-current]="state(d).label===l.name?'true':null"><th scope="row">{{l.name}}</th><td class="num">{{l.range}}</td><td>{{l.todo}}</td></tr>}
+    </tbody></table>
+    <p class="note">Los cortes son una guía orientativa de esta web, no un límite médico. El método sigue el modelo de carga y fatiga de Banister. Para de entrenar ante dolor que cambia tu forma de correr, dolor en el pecho, mareo o fiebre, marque lo que marque la gráfica.</p>
     <rs-chart label="Forma física y fatiga por día" [labels]="fitLabels()" [series]="fitSeries()" [axis]="fitAxis()" [height]="240"/>
-    <p class="note">La forma física es tu carga media de seis semanas; la fatiga, la de una. La frescura es la resta. Se calcula con el ritmo y el tiempo de cada carrera: cien puntos equivalen a una hora a {{f.pace(s.threshold())}} /km. No cuenta la bici ni la fuerza.</p>
+    <p class="note">Se calcula con el ritmo y el tiempo de cada carrera. Cien puntos equivalen a una hora a {{f.pace(s.threshold())}} /km. No cuenta la bici ni la fuerza.</p>
   }@else{<p>Hacen falta seis semanas seguidas de entrenos para dibujar esta curva.</p>}
 </section>
 <section class="block"><h2>Carga semanal</h2>
   <rs-chart label="Carga por semana con margen sugerido" [labels]="weekLabels()" [series]="loadSeries()" [band]="band()" bandName="Margen" [axis]="weekAxis()" [height]="220"/>
-  <p class="note">La franja gris va de 0,8 a 1,3 veces la media de tus cuatro semanas anteriores. Por encima subes rápido; por debajo descargas.</p>
+  <p class="note">La franja gris va de 0,8 a 1,3 veces la media de tus cuatro semanas anteriores. Por encima subes demasiado rápido, así que conviene frenar. Por debajo estás descargando.</p>
 </section>
 <section class="block"><h2>Carrera a pie por año</h2>
+  <rs-chart label="Kilómetros de carrera por año" [columns]="true" [labels]="yearLabels()" [series]="yearKm()" [axis]="yearTicks()" [format]="kmFormat" [height]="190"/>
   <table class="ledger"><thead><tr><th>Año</th><th>Salidas</th><th>Km</th><th>Tiempo</th></tr></thead><tbody>@for(y of years();track y.year){<tr><th scope="row">{{y.year}}</th><td class="num">{{f.integer(y.sessions)}}</td><td class="num">{{f.integer(y.distanceKm)}}</td><td>{{f.hours(y.durationSec)}}</td></tr>}</tbody></table>
+  <p class="note">El historial se está importando desde Strava por bloques. Los años antiguos pueden estar incompletos.</p>
 </section>
 <section class="block">
   <div class="head"><h2>{{s.year}} frente a {{s.year-1}}</h2><form class="goal-form" (submit)="saveGoal($event)"><label>Objetivo del año <input name="km" type="number" inputmode="numeric" min="1" max="20000" [value]="s.goal()"> km</label><button class="button small">Guardar</button></form></div>
@@ -44,7 +55,12 @@ type Measure='km'|'time'|'climb'|'runs';
 </section>`})
 export class ProgressPage{
   readonly s=inject(SeasonService);readonly f=f;readonly state=formState;readonly kmFormat=(n:number)=>f.integer(n)+' km';readonly paceFormat=(n:number)=>f.pace(n);
-  readonly ranges=[{label:'6 semanas',days:42},{label:'3 meses',days:92},{label:'Todo',days:9999}];readonly range=signal(92);
+  readonly ranges=[{label:'6 semanas',days:42},{label:'3 meses',days:92},{label:'1 año',days:365},{label:'Todo',days:99999}];readonly range=signal(92);
+  levels(fit:number){const n=(x:number)=>f.integer(fit*x);return [
+    {name:'Descansado',range:'Menos de '+n(.8),todo:'Buen momento para competir. Si dura semanas, pierdes forma.'},
+    {name:'En equilibrio',range:n(.8)+' a '+n(1.1),todo:'Sigue igual.'},
+    {name:'Sumando',range:n(1.1)+' a '+n(1.35),todo:'Normal al progresar. Mete un día suave.'},
+    {name:'Muy cargado',range:'Más de '+n(1.35),todo:'Baja la carga unos días y descansa.'}];}
   readonly now=computed(()=>this.s.fitness().at(-1));
   private readonly fit=computed(()=>this.s.fitness().slice(-this.range()));
   readonly fitLabels=computed(()=>this.fit().map(d=>f.datedLabel(d.date)));readonly fitAxis=computed(()=>f.monthAxis(this.fit().map(d=>d.date)));
@@ -55,6 +71,10 @@ export class ProgressPage{
   readonly band=computed(()=>this.weeks().map(w=>w.low!==null&&w.high!==null?[w.low,w.high] as [number,number]:null));
   readonly years=computed(()=>[...new Set(this.s.rows().filter(a=>a.type==='running').map(a=>a.date.slice(0,4)))].sort().reverse()
     .map(year=>({year,...summarize(within(this.s.rows(),year+'-01-01',year+'-12-31'))})));
+  private readonly byYear=computed(()=>[...this.years()].reverse());
+  readonly yearLabels=computed(()=>this.byYear().map(y=>y.year));
+  readonly yearTicks=computed(()=>Object.fromEntries(this.byYear().map((y,i)=>[i,y.year.slice(2)])));
+  readonly yearKm=computed<Series[]>(()=>[{name:'Distancia',values:this.byYear().map(y=>y.distanceKm)}]);
   readonly dayIndex=Math.min(364,dayDifference(this.s.year+'-01-01',this.s.today));
   readonly dayLabels=computed(()=>Array.from({length:365},(_,i)=>f.shortDate(addDays(this.s.year+'-01-01',i))));
   readonly yearAxis=f.monthAxis(Array.from({length:365},(_,i)=>addDays(this.s.year+'-01-01',i)));

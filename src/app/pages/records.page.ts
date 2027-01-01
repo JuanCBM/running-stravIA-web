@@ -13,7 +13,7 @@ import {IconComponent} from '../ui/icon.component';
   <details><summary><span class="rec-dist">{{f.distanceLabel(r.km)}}</span><strong>{{f.duration(r.top[0].durationSec)}}</strong><span class="rec-when">{{f.fullDate(r.top[0].date)}}<small>{{f.pace(r.top[0].durationSec/r.km)}} /km, {{r.top[0].kind==='official'?'marca registrada':'suma de parciales'}}</small></span><rs-icon name="right"/></summary>
     <ol class="top">@for(t of r.top;track t.activityId){<li><a [routerLink]="['/entrenos',t.activityId]"><b>{{f.duration(t.durationSec)}}</b><span>{{t.name}}, {{f.fullDate(t.date)}}</span><span>@if($index>0){+{{f.duration(t.durationSec-r.top[0].durationSec)}}}</span></a></li>}</ol>
   </details>}
-  <p class="note">Abre una distancia para ver tus tres mejores. «Suma de parciales» son kilómetros seguidos dentro de un entreno; la cinta no cuenta.</p>
+  <p class="note">Abre una distancia para ver tus tres mejores. «Suma de parciales» son kilómetros seguidos dentro de un entreno. La cinta no cuenta.</p>
 </section>
 <section class="block">
   <div class="head"><h2>Cómo ha cambiado tu estimación</h2><div class="seg" role="group" aria-label="Distancia estimada">@for(o of options;track o.km){<button type="button" [attr.aria-pressed]="km()===o.km" (click)="km.set(o.km)">{{o.label}}</button>}</div></div>

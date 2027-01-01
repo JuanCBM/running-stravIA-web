@@ -79,3 +79,4 @@ select,input{min-height:44px;border:1px solid var(--field);border-radius:6px;bac
 
 body{background:var(--bg)}
 .theme{margin-left:auto;flex:none;border:0;background:none;color:var(--soft);width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center}
+.explain{margin:16px 0}.explain dt{font-weight:700;margin-top:10px}.explain dd{margin:2px 0 0;color:var(--soft)}.levels{margin-bottom:10px}.levels caption{text-align:left;font-weight:700}.levels td:last-child{text-align:left;color:var(--soft)}.levels td.num{font-size:1rem;white-space:nowrap}.levels tr[aria-current]>*{color:var(--main)}

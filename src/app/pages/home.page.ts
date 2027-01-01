@@ -27,6 +27,7 @@ import {ActivityRowComponent} from '../ui/activity-row.component';
   @if(now();as d){<section class="block">
     <h2>Forma: {{state()!.label.toLowerCase()}}</h2><p class="lead">{{state()!.text}}</p>
     <rs-chart label="Forma de las últimas ocho semanas" [labels]="fitLabels()" [series]="fitSeries()" [axis]="fitAxis()" [height]="170"/>
+    <p class="note">La forma es tu carga media de seis semanas. Más alta significa más entreno acumulado. En Progreso tienes los niveles y cuándo frenar.</p>
     <a class="link" routerLink="/progreso">Ver todo el progreso</a>
   </section>}
   <section class="block">
