@@ -13,7 +13,7 @@ type Measure='km'|'time'|'climb'|'runs';
     <label class="pick"><span class="sr">Medida</span><select aria-label="Medida" (change)="measure.set($any($event.target).value)"><option value="km">Kilómetros</option><option value="time">Horas</option><option value="climb">Desnivel</option><option value="runs">Carreras</option></select></label>
   </div></div>
   <rs-chart label="Resumen por periodo" [columns]="true" [labels]="periodLabels()" [series]="periodSeries()" [axis]="periodAxis()" [format]="periodFormat()" [height]="220"/>
-  <table class="ledger"><thead><tr><th>{{unit()==='week'?'Semana':'Mes'}}</th><th>Salidas</th><th>Km</th><th>Tiempo</th><th>Ritmo</th></tr></thead><tbody>@for(p of periodRows();track p.start){<tr><th scope="row">{{p.label}}</th><td class="num">{{p.sum.sessions}}</td><td class="num">{{f.oneDecimal(p.sum.distanceKm)}}</td><td>{{f.hours(p.sum.durationSec)}}</td><td class="num">{{p.sum.paceSecPerKm===null?'—':f.pace(p.sum.paceSecPerKm)}}</td></tr>}</tbody></table>
+  <table class="ledger periods"><thead><tr><th>{{unit()==='week'?'Semana':'Mes'}}</th><th>Salidas</th><th>Km</th><th>Tiempo</th><th>Ritmo</th></tr></thead><tbody>@for(p of periodRows();track p.start){<tr><th scope="row">{{p.label}}</th><td class="num">{{p.sum.sessions}}</td><td class="num">{{f.oneDecimal(p.sum.distanceKm)}}</td><td>{{f.hours(p.sum.durationSec)}}</td><td class="num">{{p.sum.paceSecPerKm===null?'—':f.pace(p.sum.paceSecPerKm)}}</td></tr>}</tbody></table>
   @if(shown()<periods().length){<button type="button" class="button small" (click)="shown.set(shown()+12)">Ver anteriores</button>}
 </section>
 <section class="block">
@@ -134,7 +134,7 @@ export class ProgressPage{
   readonly periods=computed(()=>{
     const u=this.unit(),rows=this.s.rows().filter(a=>a.type==='running'),key=u==='week'?monday:monthStart,next=(d:string)=>u==='week'?addDays(d,7):nextMonth(d);
     const first=rows.map(a=>a.date).sort()[0]??this.s.today,out=[];
-    for(let d=key(first);d<=this.s.today;d=next(d))out.push({start:d,label:u==='week'?f.weekLabel(d)+' '+d.slice(0,4):f.monthName(d)+' '+d.slice(0,4),sum:summarize(within(rows,d,addDays(next(d),-1)))});
+    for(let d=key(first);d<=this.s.today;d=next(d))out.push({start:d,label:u==='week'?f.weekLabel(d):f.monthName(d)+' '+d.slice(0,4),sum:summarize(within(rows,d,addDays(next(d),-1)))});
     return out.reverse();
   });
   readonly periodRows=computed(()=>this.periods().slice(0,this.shown()));

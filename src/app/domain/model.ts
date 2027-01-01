@@ -1,7 +1,7 @@
 export type Sport = 'running' | 'cycling' | 'strength' | 'walking' | 'other';
 export interface Split { distanceKm: number|null; paceSecPerKm: number|null; elevationDeltaM: number|null; }
 export interface Mark { distanceKm:number; durationSec:number; }
-export interface Race { name:string; distanceKm:number|null; }
+export interface Race { name:string; distanceKm:number|null; place?:string|null; }
 export interface Activity {
   id:string; date:string; type:Sport; name:string;
   distanceKm:number|null; durationSec:number|null; paceSecPerKm:number|null; elevationM:number|null;

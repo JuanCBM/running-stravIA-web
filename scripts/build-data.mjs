@@ -8,7 +8,7 @@ const safeName=v=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=80&&!
 function catalogOf(c){
   const map=new Map();
   for(const [title,v] of Object.entries(c?.races??{})){
-    if(!Array.isArray(v)||!safeName(v[0])||!(v[1]===null||(typeof v[1]==='number'&&v[1]>0)))throw Error('invalid-race-catalog');
+    if(!Array.isArray(v)||!safeName(v[0])||!(v[1]===null||(typeof v[1]==='number'&&v[1]>0))||!(v[2]==null||safeName(v[2])))throw Error('invalid-race-catalog');
     map.set(title,v);
   }
   return map;
@@ -81,13 +81,13 @@ function raceOf(a,catalog) {
     if(found) {
       // The generic mountain title does not prove a competition.
       if(a[key]==='Carrera de montaña vespertina')return null;
-      return {name:found[0],distanceKm:found[1]};
+      return {name:found[0],distanceKm:found[1],place:found[2]??null};
     }
   }
-  if(a.session_type==='race_10k')return {name:'10 km',distanceKm:10};
-  if(a.session_type==='half_marathon_race')return {name:'Media maratón',distanceKm:21.0975};
-  if(a.session_type==='trail_race')return {name:'Carrera de trail',distanceKm:null};
-  if(a.session_type==='race')return {name:'Competición',distanceKm:null};
+  if(a.session_type==='race_10k')return {name:'10 km',distanceKm:10,place:null};
+  if(a.session_type==='half_marathon_race')return {name:'Media maratón',distanceKm:21.0975,place:null};
+  if(a.session_type==='trail_race')return {name:'Carrera de trail',distanceKm:null,place:null};
+  if(a.session_type==='race')return {name:'Competición',distanceKm:null,place:null};
   return null;
 }
 function splitsOf(a) {
@@ -262,7 +262,7 @@ export function assertPublic(d){
     safeDate(a.date);if(!SPORT.has(a.type)||!(NAMES.has(a.name)||(a.race!==null&&a.name===a.race?.name))||typeof a.id!=='string'||!new RegExp('^'+a.date+'-'+a.type+'-[1-9]\\d*$').test(a.id)||ids.has(a.id))fail('public-activity-label');
     ids.add(a.id);allNums(a,['distanceKm','durationSec','paceSecPerKm'],{positive:true});allNums(a,['elevationM']);
     for(const s of array(a.splits)){exact(s,['distanceKm','paceSecPerKm','elevationDeltaM']);allNums(s,['distanceKm','paceSecPerKm'],{positive:true});allNums(s,['elevationDeltaM'],{signed:true});}
-    if(a.race!==null){exact(a.race,['name','distanceKm']);if(!safeName(a.race.name)||!isN(a.race.distanceKm,{positive:true}))fail('public-race');}
+    if(a.race!==null){exact(a.race,['name','distanceKm','place']);if(!safeName(a.race.name)||!(a.race.place===null||safeName(a.race.place))||!isN(a.race.distanceKm,{positive:true}))fail('public-race');}
     for(const m of array(a.marks)){exact(m,['distanceKm','durationSec']);if(m.distanceKm===null||m.durationSec===null)fail('public-mark');allNums(m,['distanceKm','durationSec'],{positive:true});}
   }
   for(const p of array(d.plans)){
