@@ -19,7 +19,7 @@ import {BarsComponent} from './bars.component';
 <section class="block"><h2>En qué mes vas más rápido</h2><rs-bars [bars]="months()"/><p class="note">Ritmo medio de todos los años. La barra más larga es el mes más rápido.</p></section>
 <section class="block"><h2>Cuánto sueles correr</h2><rs-bars [bars]="sizes()"/></section>
 <section class="block"><h2>Otros deportes</h2>
-  <table class="ledger periods"><thead><tr><th>Año</th><th>Carrera</th><th>Bici</th><th>Fuerza</th><th>Andar</th></tr></thead><tbody>@for(r of sports();track r.year){<tr><th scope="row">{{r.year}}</th>@for(v of r.values;track $index){<td class="num">{{v}}</td>}</tr>}</tbody></table>
+  <table class="ledger periods"><thead><tr><th>Año</th><th>Correr</th><th>Bici</th><th>Fuerza</th><th>Andar</th></tr></thead><tbody>@for(r of sports();track r.year){<tr><th scope="row">{{r.year}}</th>@for(v of r.values;track $index){<td class="num">{{v}}</td>}</tr>}</tbody></table>
   <p class="note">Número de sesiones.</p></section>`})
 export class HabitsComponent{
   readonly s=inject(SeasonService);readonly f=f;

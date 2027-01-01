@@ -24,7 +24,7 @@ export interface PlannedRace {
 export interface AthleteData {schemaVersion:2;activities:Activity[];plans:Plan[];events:PlannedRace[];shoes?:{name:string;year:number;km:number}[];shoeLife?:ShoeLife[];}
 export interface ShoeLife {name:string;km:number;retired:boolean;}
 export const SPORTS: Record<Sport,string> = {
-  running:'Carrera', cycling:'Bicicleta', strength:'Fuerza', walking:'Caminata', other:'Otros'
+  running:'Correr', cycling:'Bicicleta', strength:'Fuerza', walking:'Caminata', other:'Otros'
 };
 export const PLAN_STATUS: Record<PlanStatus,string> = {
   confirmed:'Confirmado', proposal:'Propuesta', programmed:'Programado', unverified:'Sin confirmar'

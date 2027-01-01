@@ -134,3 +134,7 @@ details.block{padding:14px 0;border-bottom:1px solid var(--line)}
 .bib-times{background:var(--meter);font-size:.8125rem;font-weight:650;padding:5px}
 .race-place{padding:0 6px}.editions a{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);text-decoration:none}.editions li:first-child a{border-top:0}.ed-year{font-weight:750;font-size:1.125rem}.editions small{display:block}.ed-main b{font-size:1.5rem;font-weight:850;font-stretch:115%;line-height:1.1;font-variant-numeric:tabular-nums}.ed-delta{text-align:right;font-variant-numeric:tabular-nums;color:var(--soft);font-weight:650}.ed-delta i{display:block;font-style:normal;font-size:.8125rem;color:var(--deep)}.ed-delta .up{color:var(--walk)}
 :root[data-theme=dark]{--walk:#5cc08f}
+
+.ring-card{flex-wrap:wrap}.ring-card>div{flex:1;min-width:0}.ring-card .goal-form{flex-basis:100%}.ring-button{border:0;background:none;padding:0;border-radius:50%;line-height:0}.ring-card .text-button{padding:0;text-align:left}
+.period{margin-top:12px;border-top:2px solid var(--ink);padding-top:6px}.period-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.period-head h3:first-letter{text-transform:uppercase}
+@media(max-width:819px){.seg.view{width:auto}.back{margin:-6px 0 6px;padding:0 6px}}

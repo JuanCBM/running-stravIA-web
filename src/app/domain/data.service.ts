@@ -16,7 +16,9 @@ export class DataService {
       if(!result.ok)throw new Error('unavailable');
       const d:unknown=await result.json();
       if(!d||typeof d!=='object'||!('schemaVersion' in d)||d.schemaVersion!==2||!('activities' in d)||!Array.isArray(d.activities)||!('plans' in d)||!Array.isArray(d.plans)||!('events' in d)||!Array.isArray(d.events))throw new Error('invalid');
-      this.data.set(d as AthleteData);
+      // «Carrera» queda para las competiciones: una salida sin nombre propio se llama «Salida».
+      const data=d as AthleteData;
+      this.data.set({...data,activities:data.activities.map(a=>a.type==='running'&&!a.race&&a.name==='Carrera'?{...a,name:'Salida'}:a)});
     }catch{this.error.set(true);this.requested=false;}finally{this.loading.set(false);}
   }
 }

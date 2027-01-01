@@ -13,7 +13,7 @@ import {SwipeDirective} from '../ui/swipe.directive';
   @if(data();as m){<p class="note">{{f.oneDecimal(m.summary.distanceKm)}} km corriendo. Desliza para cambiar de mes.</p>
   <div class="days week-head" aria-hidden="true">@for(d of 'LMXJVSD'.split('');track $index){<span>{{d}}</span>}</div>
   <div class="days">@for(d of m.days;track d.date){<button type="button" [class]="'day k'+level(d.km,d.activities)+' '+sport(d.date)" [style.grid-column-start]="$first?m.offset+1:null" [disabled]="!d.activities" [attr.aria-pressed]="day()===d.date" [attr.aria-label]="f.fullDate(d.date)+': '+(d.activities?d.activities+' sesiones, '+f.number(d.km)+' km corriendo':'sin sesiones')" (click)="day.set(d.date)">{{d.day}}</button>}</div>}
-  <p class="note legend"><span class="t-running">Carrera</span><span class="t-cycling">Bici</span><span class="t-strength">Fuerza</span><span class="t-walking">Caminata</span></p>
+  <p class="note legend"><span class="t-running">Correr</span><span class="t-cycling">Bici</span><span class="t-strength">Fuerza</span><span class="t-walking">Caminata</span></p>
 </div>
 @if(day();as d){<section class="block" aria-live="polite"><h2>{{f.fullDate(d)}}</h2>@for(a of picked();track a.id){<rs-activity-row [activity]="a"/>}</section>}`})
 export class CalendarPage{
