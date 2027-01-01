@@ -35,6 +35,16 @@ type Measure='km'|'time'|'climb'|'runs';
   <p class="note">El historial se está importando desde Strava por bloques. Los años antiguos pueden estar incompletos.</p>
 </section>
 <section class="block">
+  <div class="head"><h2>Comparar años</h2><div class="pickers">
+    <label class="pick"><span class="sr">Año</span><select aria-label="Año" (change)="pickA.set(+$any($event.target).value)">@for(y of yearList();track y){<option [value]="y" [selected]="y===yearA()">{{y}}</option>}</select></label>
+    <span>contra</span>
+    <label class="pick"><span class="sr">Año de referencia</span><select aria-label="Año de referencia" (change)="pickB.set(+$any($event.target).value)">@for(y of yearList();track y){<option [value]="y" [selected]="y===yearB()">{{y}}</option>}</select></label>
+  </div></div>
+  <rs-chart label="Kilómetros acumulados de los dos años" [labels]="dayLabels()" [series]="compareSeries()" [axis]="yearAxis" [format]="kmFormat" [height]="220"/>
+  <table class="ledger compare"><thead><tr><th>Carrera a pie</th><th>{{yearA()}}</th><th>{{yearB()}}</th></tr></thead><tbody>@for(r of compareRows();track r.name){<tr><th scope="row">{{r.name}}</th><td class="num" [class.best]="r.best===0">{{r.a}}</td><td class="num" [class.best]="r.best===1">{{r.b}}</td></tr>}</tbody></table>
+  <p class="note">@if(partial()){Los dos años se cuentan hasta el mismo día.} En color, la cifra más alta o el ritmo más rápido.</p>
+</section>
+<section class="block">
   <div class="head"><h2>{{s.year}} frente a {{s.year-1}}</h2><form class="goal-form" (submit)="saveGoal($event)"><label>Objetivo del año <input name="km" type="number" inputmode="numeric" min="1" max="20000" [value]="s.goal()"> km</label><button class="button small">Guardar</button></form></div>
   <rs-chart label="Kilómetros acumulados por día del año" [labels]="dayLabels()" [series]="yearSeries()" [axis]="yearAxis" [format]="kmFormat" [reference]="s.goal()" referenceName="Objetivo" [height]="240" [start]="dayIndex"/>
   <p class="note">El objetivo se guarda solo en este dispositivo.@if(firstLast();as d){ Los datos de {{s.year-1}} empiezan el {{f.fullDate(d)}}.}</p>
@@ -75,6 +85,22 @@ export class ProgressPage{
   readonly yearLabels=computed(()=>this.byYear().map(y=>y.year));
   readonly yearTicks=computed(()=>Object.fromEntries(this.byYear().map((y,i)=>[i,y.year.slice(2)])));
   readonly yearKm=computed<Series[]>(()=>[{name:'Distancia',values:this.byYear().map(y=>y.distanceKm)}]);
+  readonly yearList=computed(()=>this.years().map(y=>+y.year));
+  readonly pickA=signal<number|null>(null);readonly pickB=signal<number|null>(null);
+  readonly yearA=computed(()=>this.pickA()??this.yearList().find(y=>y<this.s.year)??this.s.year);
+  readonly yearB=computed(()=>this.pickB()??this.yearList().find(y=>y<this.yearA())??this.yearA());
+  readonly partial=computed(()=>this.yearA()===this.s.year||this.yearB()===this.s.year);
+  readonly compareSeries=computed<Series[]>(()=>[{name:String(this.yearA()),values:cumulative(this.s.rows(),this.yearA(),this.s.today)},{name:String(this.yearB()),values:cumulative(this.s.rows(),this.yearB(),this.s.today),tone:'second'}]);
+  readonly compareRows=computed(()=>{
+    const end=this.partial()?this.s.today.slice(4):'-12-31';
+    const get=(y:number)=>{const rows=within(this.s.rows(),y+'-01-01',y+end).filter(a=>a.type==='running');const t=summarize(rows);
+      return {...t,longest:Math.max(0,...rows.map(a=>a.distanceKm??0)),races:rows.filter(a=>a.race).length};};
+    const a=get(this.yearA()),b=get(this.yearB());
+    const row=(name:string,x:number|null,y:number|null,show:(n:number)=>string,low=false)=>({name,a:x===null?'—':show(x),b:y===null?'—':show(y),best:x===null||y===null||x===y?-1:(x>y)!==low?0:1});
+    return [row('Salidas',a.sessions,b.sessions,n=>f.integer(n)),row('Km',a.distanceKm,b.distanceKm,n=>f.integer(n)),row('Horas',a.durationSec,b.durationSec,n=>f.hours(n)),
+      row('Subida',a.elevationM,b.elevationM,n=>f.integer(n)+' m'),row('Ritmo medio',a.paceSecPerKm,b.paceSecPerKm,n=>f.pace(n),true),
+      row('Tirada más larga',a.longest,b.longest,n=>f.oneDecimal(n)+' km'),row('Competiciones',a.races,b.races,n=>f.integer(n))];
+  });
   readonly dayIndex=Math.min(364,dayDifference(this.s.year+'-01-01',this.s.today));
   readonly dayLabels=computed(()=>Array.from({length:365},(_,i)=>f.shortDate(addDays(this.s.year+'-01-01',i))));
   readonly yearAxis=f.monthAxis(Array.from({length:365},(_,i)=>addDays(this.s.year+'-01-01',i)));
