@@ -3,11 +3,10 @@ import {RouterLink} from '@angular/router';
 import {SeasonService} from '../domain/season.service';
 import {dayDifference} from '../domain/metrics';
 import {formState,weekStreak,weeks} from '../domain/training';
-import {JourneyComponent} from '../ui/journey.component';
 import * as f from '../domain/format';
 import {ChartComponent} from '../ui/chart.component';
 import {ActivityRowComponent} from '../ui/activity-row.component';
-@Component({standalone:true,imports:[RouterLink,ChartComponent,ActivityRowComponent,JourneyComponent],template:`
+@Component({standalone:true,imports:[RouterLink,ChartComponent,ActivityRowComponent],template:`
 <div class="split">
   <section class="block">
     <h1>Esta semana</h1>
@@ -24,7 +23,6 @@ import {ActivityRowComponent} from '../ui/activity-row.component';
     <a class="link" routerLink="/carreras">Ver las {{s.races().length}} carreras</a>
   </section>}
 </div>
-<section class="block"><h2>Tu viaje</h2><rs-journey [km]="total()"/><a class="link" routerLink="/resumen">Ver tu año en resumen</a></section>
 @if(onThisDay().length){<section class="block"><h2>Tal día como hoy</h2>@for(a of onThisDay();track a.id){<rs-activity-row [activity]="a"/>}</section>}
 <div class="split">
   @if(now();as d){<section class="block">
@@ -58,7 +56,6 @@ export class HomePage{
   readonly fitSeries=computed(()=>[{name:'Forma física',values:this.fit().map(d=>d.fitness),area:true}]);
     readonly perWeek=computed(()=>Math.max(0,this.s.goal()-this.s.thisYear().distanceKm)/Math.max(1,(dayDifference(this.s.today,this.s.year+'-12-31')+1)/7));
   readonly recent=computed(()=>[...this.s.rows()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4));
-  readonly total=computed(()=>this.s.rows().reduce((t,a)=>t+(a.type==='running'?a.distanceKm??0:0),0));
   readonly onThisDay=computed(()=>this.s.rows().filter(a=>a.type==='running'&&a.date.slice(5)===this.s.today.slice(5)&&a.date<this.s.today).sort((a,b)=>b.date.localeCompare(a.date)));
   readonly pace=computed(()=>this.s.thisYear().distanceKm-this.s.goal()*(dayDifference(this.s.year+'-01-01',this.s.today)+1)/365);
   saveGoal(e:Event){e.preventDefault();this.s.setGoal(Number(new FormData(e.target as HTMLFormElement).get('km')));}

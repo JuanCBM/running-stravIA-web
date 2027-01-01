@@ -178,7 +178,7 @@ function itemsOf(o) {
   if(typeof o.type!=='string'||typeof o.status!=='string')fail('invalid-legacy-session');
   return [o];
 }
-export function normalize({sessions, standalonePlans=[], goals=[], catalog=null}){
+export function normalize({sessions, standalonePlans=[], goals=[], catalog=null, shoes=null}){
   const races=catalogOf(catalog);
   if(!Array.isArray(sessions)||!sessions.length)fail('no-sessions');
   const byRawId=new Map(),dupMarks=new Map(),indexByDay=new Map(),activities=[],plans=[],fingerprints=new Set();
@@ -243,7 +243,8 @@ export function normalize({sessions, standalonePlans=[], goals=[], catalog=null}
       kind:null,distances:km===null?[]:[{distanceKm:km,elevationM:null}]});
   }
   if(!activities.length)fail('no-publishable-activities');
-  const data={schemaVersion:SCHEMA,activities,plans:plans.sort((a,b)=>a.date.localeCompare(b.date)),events};
+  const data={schemaVersion:SCHEMA,activities,plans:plans.sort((a,b)=>a.date.localeCompare(b.date)),events,
+    shoes:shoes===null?[]:shoes.shoes.map(s=>({name:s.name,year:shoes.year,km:s.km}))};
   assertPublic(data);
   return data;
 }
@@ -255,7 +256,8 @@ function array(v){if(!Array.isArray(v))fail('public-schema-array');return v;}
 function safeDate(v){if(!validDate(v))fail('public-schema-date');}
 function safePair(v){if(v!==null&&(!Array.isArray(v)||v.length!==2||v.some(x=>x===null||!isN(x,{positive:true}))||v[0]>v[1]))fail('public-schema-range');}
 export function assertPublic(d){
-  exact(d,['schemaVersion','activities','plans','events']);if(d.schemaVersion!==SCHEMA)fail('public-schema-version');
+  exact(d,['schemaVersion','activities','plans','events','shoes']);if(d.schemaVersion!==SCHEMA)fail('public-schema-version');
+  for(const s of array(d.shoes)){exact(s,['name','year','km']);if(!safeName(s.name)||!Number.isInteger(s.year)||s.km===null||!isN(s.km,{positive:true}))fail('public-shoe');}
   const ids=new Set();
   for(const a of array(d.activities)){
     exact(a,['id','date','type','name','distanceKm','durationSec','paceSecPerKm','elevationM','splits','race','marks']);
@@ -297,7 +299,8 @@ async function jsonFiles(root,optional=false) {
 export async function buildData(source,output){
   const root=resolve(source);
   const data=normalize({sessions:await jsonFiles(join(root,'data/sessions')),standalonePlans:await jsonFiles(join(root,'data/plans'),true),goals:await jsonFiles(join(root,'data/goals'),true),
-    catalog:JSON.parse(await readFile(join(root,'data/catalog/official-races.json'),'utf8'))});
+    catalog:JSON.parse(await readFile(join(root,'data/catalog/official-races.json'),'utf8')),
+    shoes:(await jsonFiles(join(root,'data/catalog'))).find(x=>Array.isArray(x?.shoes))??null});
   assertPublic(data);
   const target=resolve(output),temp=target+'.tmp';
   await mkdir(dirname(target),{recursive:true});

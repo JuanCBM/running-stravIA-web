@@ -5,6 +5,9 @@ import {weekday} from '../domain/fun';
 import * as f from '../domain/format';
 import {BarsComponent} from './bars.component';
 @Component({selector:'rs-habits',standalone:true,imports:[BarsComponent],template:`
+@if(s.data().shoes?.length){<section class="block"><h2>Kilómetros por zapatilla en {{s.data().shoes![0].year}}</h2>
+  <ul class="plain-rows">@for(z of s.data().shoes;track z.name){<li><span>{{z.name}}</span><span><b>{{f.oneDecimal(z.km)}} km</b></span></li>}</ul>
+  <p class="note">Foto fija sacada de Strava el 1 de enero de 2027.</p></section>}
 <section class="block"><div class="head"><h2>Constancia</h2><label class="pick"><span class="sr">Año</span><select aria-label="Año del calendario" (change)="year.set($any($event.target).value)">@for(y of years();track y){<option [value]="y" [selected]="y===year()">{{y}}</option>}</select></label></div>
   <div class="grid-scroll"><div class="dots" role="img" [attr.aria-label]="active()+' días corriendo en '+year()">@for(d of cells();track d.date){<i [class]="'d'+d.level" [title]="d.title"></i>}</div></div>
   <p class="note"><b>{{active()}} días</b> corriendo en {{year()}}. Más oscuro, más kilómetros. Desliza para ver todo el año.</p></section>
