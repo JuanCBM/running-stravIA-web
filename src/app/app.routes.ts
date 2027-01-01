@@ -7,8 +7,8 @@ export const routes:Routes=[
   {path:'carreras',title:title('Carreras'),loadComponent:()=>import('./pages/races.page').then(m=>m.RacesPage)},
   {path:'entrenos',title:title('Entrenos'),loadComponent:()=>import('./pages/activities.page').then(m=>m.ActivitiesPage)},
   {path:'entrenos/calendario',title:title('Calendario'),loadComponent:()=>import('./pages/calendar.page').then(m=>m.CalendarPage)},
-  {path:'entrenos/plan',title:title('Plan'),loadComponent:()=>import('./pages/plan.page').then(m=>m.PlanPage)},
+  {path:'entrenos/plan',redirectTo:'entrenos'},
   {path:'entrenos/:id',title:title('Entreno'),loadComponent:()=>import('./pages/detail.page').then(m=>m.DetailPage)},
-  {path:'plan',redirectTo:'entrenos/plan'},
+  {path:'plan',redirectTo:'entrenos'},
   {path:'**',redirectTo:''}
 ];

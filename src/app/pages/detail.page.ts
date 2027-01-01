@@ -24,7 +24,6 @@ import {IconComponent} from '../ui/icon.component';
     @for(s of a.splits;track $index){<tr><th scope="row">{{s.distanceKm!==null&&s.distanceKm<1?f.number(s.distanceKm):$index+1}}</th><td>{{f.pace(s.paceSecPerKm)}}</td><td class="bar"><i aria-hidden="true" [class.fast]="s.paceSecPerKm===fastest()" [style.width.%]="width(s.paceSecPerKm)"></i></td><td>{{f.signed(s.elevationDeltaM)}}@if(s.elevationDeltaM!==null){ m}</td></tr>}</tbody></table>
     <p class="note">Barra más larga, kilómetro más rápido. El mejor va en naranja.</p></section>}
   @if(zones().length){<section class="block"><h2>Ritmos del entreno</h2><div class="zone-bar" aria-hidden="true">@for(z of zones();track z.name){<i [class]="'z'+z.i" [style.flex-grow]="z.sec"></i>}</div><ul class="zone-key">@for(z of zones();track z.name){<li><i [class]="'z'+z.i" aria-hidden="true"></i>{{z.name}} <b>{{f.duration(z.sec)}}</b></li>}</ul></section>}
-  @if(plan();as p){<section class="block"><h2>Lo que tenías previsto</h2><p class="lead">{{p.name}}: {{p.targetDistanceKm!==null?f.km(p.targetDistanceKm)+' km':p.targetDistanceRangeKm?f.number(p.targetDistanceRangeKm[0])+' a '+f.number(p.targetDistanceRangeKm[1])+' km':'sin distancia fijada'}}@if(p.targetPaceRangeSecPerKm;as r){, entre {{f.pace(r[0])}} y {{f.pace(r[1])}} /km}.</p></section>}
   <section class="block"><h2>Entrenos parecidos</h2>
     @if(trend();as t){<rs-chart label="Ritmo de los entrenos parecidos" [labels]="t.labels" [series]="t.series" [axis]="t.axis" [format]="paceFormat" [invert]="true" [zero]="false" [step]="15" [height]="190" [start]="t.at"/>}
     @for(x of similar();track x.id){<rs-activity-row [activity]="x"/>} @empty {<p>No hay otras sesiones de una distancia parecida.</p>}
@@ -36,7 +35,6 @@ export class DetailPage{
   readonly activity=computed(()=>this.s.data().activities.find(a=>a.id===this.id()));
   readonly points=computed(()=>{const a=this.activity();return a?load(a,this.s.threshold()):0;});
   readonly best=computed(()=>{const a=this.activity();return a?recordsIn(a,this.s.rows()):[];});
-  readonly plan=computed(()=>this.s.data().plans.find(p=>p.activityId===this.id()));
   private readonly paces=computed(()=>this.activity()?.splits.map(x=>x.paceSecPerKm).filter((x):x is number=>x!==null)??[]);
   readonly fastest=computed(()=>Math.min(...this.paces()));
   width(p:number|null){if(p===null)return 0;const lo=this.fastest(),hi=Math.max(...this.paces());return 100-65*(p-lo)/Math.max(60,hi-lo);}
