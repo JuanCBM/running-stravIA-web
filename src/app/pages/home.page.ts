@@ -3,10 +3,11 @@ import {RouterLink} from '@angular/router';
 import {SeasonService} from '../domain/season.service';
 import {dayDifference} from '../domain/metrics';
 import {HALF,formState,predict,predictRace,weekStreak,weeks} from '../domain/training';
+import {JourneyComponent} from '../ui/journey.component';
 import * as f from '../domain/format';
 import {ChartComponent} from '../ui/chart.component';
 import {ActivityRowComponent} from '../ui/activity-row.component';
-@Component({standalone:true,imports:[RouterLink,ChartComponent,ActivityRowComponent],template:`
+@Component({standalone:true,imports:[RouterLink,ChartComponent,ActivityRowComponent,JourneyComponent],template:`
 <div class="split">
   <section class="block">
     <h1>Esta semana</h1>
@@ -23,6 +24,8 @@ import {ActivityRowComponent} from '../ui/activity-row.component';
     <a class="link" routerLink="/carreras">Ver las {{s.races().length}} carreras</a>
   </section>}
 </div>
+<section class="block"><h2>Tu viaje</h2><rs-journey [km]="total()"/><a class="link" routerLink="/resumen">Ver tu año en resumen</a></section>
+@if(onThisDay().length){<section class="block"><h2>Tal día como hoy</h2>@for(a of onThisDay();track a.id){<rs-activity-row [activity]="a"/>}</section>}
 <div class="split">
   @if(now();as d){<section class="block">
     <h2>Forma: {{state()!.label.toLowerCase()}}</h2><p class="lead">{{state()!.text}}</p>
@@ -36,6 +39,7 @@ import {ActivityRowComponent} from '../ui/activity-row.component';
     <a class="link" routerLink="/marcas">Ver tus marcas</a>
     <h2 class="gap">Objetivo {{s.year}}</h2>
     <div class="goal"><p><strong>{{f.integer(s.thisYear().distanceKm)}}</strong> de {{f.integer(s.goal())}} km</p><div class="meter" aria-hidden="true"><i [style.width.%]="cap(s.thisYear().distanceKm/s.goal()*100)"></i></div>
+    <p class="note">Vas <b>{{f.integer(abs(pace()))}} km {{pace()>=0?'por delante':'por detrás'}}</b> del ritmo necesario.</p>
     <p class="note">{{f.km(perWeek())}} km por semana bastan para llegar. En {{s.year-1}} hiciste {{f.integer(s.lastYear().distanceKm)}} km.</p></div>
   </section>
 </div>
@@ -58,5 +62,9 @@ export class HomePage{
   readonly predictions=computed(()=>[5,10,HALF].flatMap(km=>{const p=predict(this.s.rows(),km,this.s.today);return p?[{km,sec:p.durationSec}]:[];}));
   readonly perWeek=computed(()=>Math.max(0,this.s.goal()-this.s.thisYear().distanceKm)/Math.max(1,(dayDifference(this.s.today,this.s.year+'-12-31')+1)/7));
   readonly recent=computed(()=>[...this.s.rows()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4));
+  readonly total=computed(()=>this.s.rows().reduce((t,a)=>t+(a.type==='running'?a.distanceKm??0:0),0));
+  readonly onThisDay=computed(()=>this.s.rows().filter(a=>a.type==='running'&&a.date.slice(5)===this.s.today.slice(5)&&a.date<this.s.today).sort((a,b)=>b.date.localeCompare(a.date)));
+  readonly pace=computed(()=>this.s.thisYear().distanceKm-this.s.goal()*(dayDifference(this.s.year+'-01-01',this.s.today)+1)/365);
+  abs(n:number){return Math.abs(n);}
   cap(n:number){return Math.max(0,Math.min(100,n));}
 }

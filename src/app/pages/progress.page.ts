@@ -4,9 +4,14 @@ import {addDays,dayDifference,monday,monthStart,nextMonth,summarize,within} from
 import {ZONES,cumulative,formState,weeks,zoneTimes} from '../domain/training';
 import * as f from '../domain/format';
 import {ChartComponent,Series} from '../ui/chart.component';
+import {HabitsComponent} from '../ui/habits.component';
+import {AchievementsComponent} from '../ui/achievements.component';
 type Measure='km'|'time'|'climb'|'runs';
-@Component({standalone:true,imports:[ChartComponent],template:`
+@Component({standalone:true,imports:[ChartComponent,HabitsComponent,AchievementsComponent],template:`
 <h1>Progreso</h1>
+<div class="seg view" role="group" aria-label="Vista">@for(t of tabs;track t.id){<button type="button" [attr.aria-pressed]="tab()===t.id" (click)="tab.set(t.id)">{{t.label}}</button>}</div>
+@if(tab()==='habits'){<rs-habits/>}@if(tab()==='goals'){<rs-achievements/>}
+@if(tab()==='evo'){
 <section class="block">
   <div class="head"><h2>Por {{unit()==='week'?'semanas':'meses'}}</h2><div class="pickers">
     <div class="seg" role="group" aria-label="Agrupar por"><button type="button" [attr.aria-pressed]="unit()==='week'" (click)="setUnit('week')">Semana</button><button type="button" [attr.aria-pressed]="unit()==='month'" (click)="setUnit('month')">Mes</button></div>
@@ -73,7 +78,7 @@ type Measure='km'|'time'|'climb'|'runs';
     @for(r of monthGrid();track r.name){<tr><th scope="row">{{r.name}}</th>@for(c of r.cells;track $index){<td [class.best]="c.best" [style.--heat]="c.heat">{{c.text}}</td>}</tr>}
   </tbody></table></div>
   <p class="note">Carrera a pie. Cuanto más intenso el color, mayor la cifra. En negrita, el mejor año de cada mes.</p>
-</section>`})
+</section>}`})
 export class ProgressPage{
   readonly s=inject(SeasonService);readonly f=f;readonly state=formState;readonly kmFormat=(n:number)=>f.integer(n)+' km';readonly paceFormat=(n:number)=>f.pace(n);
   readonly ranges=[{label:'6 semanas',days:42},{label:'3 meses',days:92},{label:'1 año',days:365},{label:'Todo',days:99999}];readonly range=signal(92);
@@ -129,6 +134,7 @@ export class ProgressPage{
   readonly yearSeries=computed<Series[]>(()=>[{name:String(this.s.year),values:cumulative(this.s.rows(),this.s.year,this.s.today)},{name:String(this.s.year-1),values:cumulative(this.s.rows(),this.s.year-1,this.s.today),tone:'muted'}]);
   readonly firstLast=computed(()=>{const d=this.s.rows().filter(a=>a.type==='running'&&a.date.startsWith(String(this.s.year-1))).map(a=>a.date).sort()[0];return d&&d.slice(5)>'01-31'?d:null;});
   readonly measure=signal<Measure>('km');
+  readonly tabs=[{id:'evo',label:'Evolución'},{id:'habits',label:'Hábitos'},{id:'goals',label:'Logros'}];readonly tab=signal('evo');
   readonly unit=signal<'week'|'month'>('week');readonly shown=signal(12);
   setUnit(u:'week'|'month'){this.unit.set(u);this.shown.set(12);}
   readonly periods=computed(()=>{

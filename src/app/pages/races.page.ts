@@ -3,10 +3,12 @@ import {RouterLink} from '@angular/router';
 import {SeasonService} from '../domain/season.service';
 import {dayDifference} from '../domain/metrics';
 import {editions,predictRace,raceResult} from '../domain/training';
+import {PrepareComponent} from '../ui/prepare.component';
 import * as f from '../domain/format';
-@Component({standalone:true,imports:[RouterLink],template:`
+@Component({standalone:true,imports:[RouterLink,PrepareComponent],template:`
 <h1>Carreras</h1>
-<div class="seg view" role="group" aria-label="Vista"><button type="button" [attr.aria-pressed]="view()==='done'" (click)="view.set('done')">Corridas</button><button type="button" [attr.aria-pressed]="view()==='next'" (click)="view.set('next')">Próximas</button></div>
+<div class="seg view" role="group" aria-label="Vista"><button type="button" [attr.aria-pressed]="view()==='done'" (click)="view.set('done')">Corridas</button><button type="button" [attr.aria-pressed]="view()==='next'" (click)="view.set('next')">Próximas</button><button type="button" [attr.aria-pressed]="view()==='prep'" (click)="view.set('prep')">Preparar</button></div>
+@if(view()==='prep'){<rs-prepare/>}
 @if(view()==='done'){
 @if(all().length){
 <dl class="tiles"><div><dt>Carreras</dt><dd>{{all().length}}</dd></div><div><dt>Medias</dt><dd>{{halves()}}</dd></div><div><dt>Km compitiendo</dt><dd>{{f.integer(totalKm())}}</dd></div></dl>
@@ -41,7 +43,7 @@ import * as f from '../domain/format';
   <ol class="places">@for(p of places();track p.name){<li><span>{{p.name}}</span><span class="place-track" aria-hidden="true"><i [style.width.%]="p.width"></i></span><b>{{p.n}}</b></li>}</ol>
 </section>}
 }@else{<p>Todavía no hay carreras guardadas.</p>}
-}@else{
+}@if(view()==='next'){
 @if(list().length){
 <section class="block"><h2 class="sr">La temporada de un vistazo</h2>
   <div class="season" role="img" [attr.aria-label]="list().length+' carreras entre '+f.fullDate(list()[0].race.date!)+' y '+f.fullDate(list()[list().length-1].race.date!)">
@@ -67,7 +69,7 @@ export class RacesPage{
   readonly s=inject(SeasonService);readonly f=f;
   readonly list=computed(()=>this.s.races().map(race=>({race,day:Number(race.date!.slice(8)),days:dayDifference(this.s.today,race.date!),pos:dayDifference(this.s.year+'-01-01',race.date!)/3.65,past:editions(race,this.s.rows()),
     distances:race.distances.map(d=>({km:d.distanceKm,climb:d.elevationM,sec:predictRace(this.s.rows(),race,d,this.s.today)}))})));
-  readonly view=signal<'done'|'next'>('done');readonly year=signal('');
+  readonly view=signal<'done'|'next'|'prep'>('done');readonly year=signal('');
   readonly monthNames=Array.from({length:12},(_,i)=>f.monthName('2000-'+String(i+1).padStart(2,'0')+'-01'));
   readonly all=computed(()=>this.s.rows().filter(a=>a.race).sort((a,b)=>b.date.localeCompare(a.date)).map(raceResult));
   readonly halves=computed(()=>this.all().filter(r=>(r.distanceKm??0)>=21).length);

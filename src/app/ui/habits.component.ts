@@ -1,0 +1,36 @@
+import {Component,computed,inject,signal} from '@angular/core';
+import {SeasonService} from '../domain/season.service';
+import {addDays,monday,summarize,within} from '../domain/metrics';
+import {weekday} from '../domain/fun';
+import * as f from '../domain/format';
+import {BarsComponent} from './bars.component';
+@Component({selector:'rs-habits',standalone:true,imports:[BarsComponent],template:`
+<section class="block"><div class="head"><h2>Constancia</h2><label class="pick"><span class="sr">Año</span><select aria-label="Año del calendario" (change)="year.set($any($event.target).value)">@for(y of years();track y){<option [value]="y" [selected]="y===year()">{{y}}</option>}</select></label></div>
+  <div class="grid-scroll"><div class="dots" role="img" [attr.aria-label]="active()+' días corriendo en '+year()">@for(d of cells();track d.date){<i [class]="'d'+d.level" [title]="d.title"></i>}</div></div>
+  <p class="note"><b>{{active()}} días</b> corriendo en {{year()}}. Más oscuro, más kilómetros. Desliza para ver todo el año.</p></section>
+<section class="block"><h2>Qué día corres más</h2><rs-bars [bars]="days()"/></section>
+<section class="block"><h2>En qué mes vas más rápido</h2><rs-bars [bars]="months()"/><p class="note">Ritmo medio de todos los años. La barra más larga es el mes más rápido.</p></section>
+<section class="block"><h2>Cuánto sueles correr</h2><rs-bars [bars]="sizes()"/></section>
+<section class="block"><h2>Subiendo montañas</h2><p class="journey-km">{{f.integer(climb())}} <small>m de desnivel</small></p>
+  <p>Equivale a subir <b>{{f.oneDecimal(climb()/3715)}} veces el Teide</b> desde el mar, o {{f.oneDecimal(climb()/8849)}} Everest.</p><p class="note">Solo cuentan las salidas con desnivel registrado.</p></section>
+<section class="block"><h2>Otros deportes</h2>
+  <table class="ledger periods"><thead><tr><th>Año</th><th>Carrera</th><th>Bici</th><th>Fuerza</th><th>Andar</th></tr></thead><tbody>@for(r of sports();track r.year){<tr><th scope="row">{{r.year}}</th>@for(v of r.values;track $index){<td class="num">{{v}}</td>}</tr>}</tbody></table>
+  <p class="note">Número de sesiones.</p></section>`})
+export class HabitsComponent{
+  readonly s=inject(SeasonService);readonly f=f;
+  private readonly runs=computed(()=>this.s.rows().filter(a=>a.type==='running'));
+  readonly years=computed(()=>[...new Set(this.runs().map(a=>a.date.slice(0,4)))].sort().reverse());
+  readonly year=signal(String(this.s.today.slice(5,7)==='01'?this.s.year-1:this.s.year));
+  readonly cells=computed(()=>{const y=this.year(),km=new Map<string,number>();for(const a of this.runs())km.set(a.date,(km.get(a.date)??0)+(a.distanceKm??0));
+    const out:{date:string;level:string;title:string}[]=[];
+    for(let d=monday(y+'-01-01');d<=y+'-12-31';d=addDays(d,1)){const v=km.get(d);out.push({date:d,level:!d.startsWith(y)?'x':v===undefined?'0':v<5?'1':v<8?'2':v<14?'3':'4',title:f.fullDate(d)+(v?': '+f.oneDecimal(v)+' km':'')});}
+    return out;});
+  readonly active=computed(()=>this.cells().filter(c=>!['x','0'].includes(c.level)).length);
+  readonly days=computed(()=>['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].map((name,i)=>{const n=this.runs().filter(a=>weekday(a.date)===i).length;return {name,value:n,text:String(n)};}));
+  readonly months=computed(()=>{const rows=Array.from({length:12},(_,i)=>{const mm=String(i+1).padStart(2,'0');return {name:f.monthName('2000-'+mm+'-01'),pace:summarize(this.runs().filter(a=>a.date.slice(5,7)===mm)).paceSecPerKm};}).filter(r=>r.pace!==null);
+    const slow=Math.max(...rows.map(r=>r.pace!)),fast=Math.min(...rows.map(r=>r.pace!));
+    return rows.map(r=>({name:r.name,value:slow===fast?1:.25+.75*(slow-r.pace!)/(slow-fast),text:f.pace(r.pace)}));});
+  readonly sizes=computed(()=>([['Menos de 5 km',0,5],['5 a 8 km',5,8],['8 a 12 km',8,12],['12 a 18 km',12,18],['18 km o más',18,1e9]] as const).map(([name,a,b])=>{const n=this.runs().filter(x=>x.distanceKm!==null&&x.distanceKm>=a&&x.distanceKm<b).length;return {name,value:n,text:String(n)};}));
+  readonly climb=computed(()=>summarize(this.runs()).elevationM);
+  readonly sports=computed(()=>this.years().map(year=>{const r=within(this.s.rows(),year+'-01-01',year+'-12-31');return {year,values:(['running','cycling','strength','walking'] as const).map(t=>r.filter(a=>a.type===t).length)};}));
+}
