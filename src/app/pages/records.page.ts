@@ -6,11 +6,11 @@ import * as f from '../domain/format';
 import {IconComponent} from '../ui/icon.component';
 @Component({standalone:true,imports:[RouterLink,IconComponent],template:`
 <h1>Marcas</h1>
-<section class="block records"><h2 class="sr">Mejores tiempos</h2>
+<section class="block records"><h2 class="sr">Mejores tiempos</h2><div class="rec-grid">
 @for(r of records();track r.km){
   <details><summary><span class="rec-dist">{{f.distanceLabel(r.km)}}</span><strong>{{f.duration(r.top[0].durationSec)}}</strong><span class="rec-when">{{f.fullDate(r.top[0].date)}}<small>{{f.pace(r.top[0].durationSec/r.km)}} /km, {{r.top[0].kind==='official'?'marca registrada':'suma de parciales'}}</small></span><rs-icon name="right"/></summary>
     <ol class="top">@for(t of r.top;track t.activityId){<li><a [routerLink]="['/entrenos',t.activityId]"><b>{{f.duration(t.durationSec)}}</b><span>{{t.name}}, {{f.fullDate(t.date)}}</span><span>@if($index>0){+{{f.duration(t.durationSec-r.top[0].durationSec)}}}</span></a></li>}</ol>
-  </details>}
+  </details>}</div>
   <p class="note">Abre una distancia para ver tus tres mejores. «Suma de parciales» son kilómetros seguidos dentro de un entreno. La cinta no cuenta.</p>
 </section>
 <section class="block"><h2>Evolución de tu marca</h2>

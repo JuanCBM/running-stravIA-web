@@ -3,12 +3,14 @@ import {SeasonService} from '../domain/season.service';
 import {addDays,dayDifference,monday,monthStart,nextMonth,summarize,within} from '../domain/metrics';
 import {ZONES,cumulative,formState,weeks,zoneTimes} from '../domain/training';
 import * as f from '../domain/format';
+import {SwipeDirective} from '../ui/swipe.directive';
 import {ChartComponent,Series} from '../ui/chart.component';
 import {HabitsComponent} from '../ui/habits.component';
 import {AchievementsComponent} from '../ui/achievements.component';
 type Measure='km'|'time'|'climb'|'runs';
-@Component({standalone:true,imports:[ChartComponent,HabitsComponent,AchievementsComponent],template:`
+@Component({standalone:true,imports:[SwipeDirective,ChartComponent,HabitsComponent,AchievementsComponent],template:`
 <h1>Progreso</h1>
+<div class="page" (rsSwipe)="slide($event)">
 <div class="seg view" role="group" aria-label="Vista">@for(t of tabs;track t.id){<button type="button" [attr.aria-pressed]="tab()===t.id" (click)="tab.set(t.id)">{{t.label}}</button>}</div>
 @if(tab()==='habits'){<rs-habits/>}@if(tab()==='goals'){<rs-achievements/>}
 @if(tab()==='evo'){
@@ -19,10 +21,10 @@ type Measure='km'|'time'|'climb'|'runs';
   </div></div>
   <rs-chart label="Resumen por periodo" [columns]="true" [labels]="periodLabels()" [series]="periodSeries()" [dates]="periodDates()" [window]="unit()==='week'?26:24" [table]="false" [format]="periodFormat()" [height]="220"/>
   <table class="ledger periods"><thead><tr><th>{{unit()==='week'?'Semana':'Mes'}}</th><th>Salidas</th><th>Km</th><th>Tiempo</th><th>Ritmo</th></tr></thead><tbody>@for(p of periodRows();track p.start){<tr><th scope="row">{{p.label}}</th><td class="num">{{p.sum.sessions}}</td><td class="num">{{f.oneDecimal(p.sum.distanceKm)}}</td><td>{{f.hours(p.sum.durationSec)}}</td><td class="num">{{p.sum.paceSecPerKm===null?'—':f.pace(p.sum.paceSecPerKm)}}</td></tr>}</tbody></table>
-  @if(shown()<periods().length){<button type="button" class="button small" (click)="shown.set(shown()+12)">Ver anteriores</button>}
+  @if(shown()<periods().length){<button type="button" class="button small" (click)="shown.set(shown()+8)">Ver más</button>}
 </section>
-<section class="block">
-  <div class="head"><h2>Forma y fatiga</h2><div class="seg" role="group" aria-label="Periodo">@for(r of ranges;track r.days){<button type="button" [attr.aria-pressed]="range()===r.days" (click)="range.set(r.days)">{{r.label}}</button>}</div></div>
+<details class="block fold"><summary><h2>Forma y fatiga</h2></summary>
+  <div class="head"><div class="seg" role="group" aria-label="Periodo">@for(r of ranges;track r.days){<button type="button" [attr.aria-pressed]="range()===r.days" (click)="range.set(r.days)">{{r.label}}</button>}</div></div>
   @if(now();as d){
     <dl class="figures"><div><dt>Forma física</dt><dd>{{f.integer(d.fitness)}}</dd></div><div><dt>Fatiga</dt><dd>{{f.integer(d.fatigue)}}</dd></div><div><dt>Frescura</dt><dd>{{f.signed(d.form)}}</dd></div></dl>
     <p class="lead"><b>{{state(d).label}}.</b> {{state(d).text}}</p>
@@ -38,27 +40,27 @@ type Measure='km'|'time'|'climb'|'runs';
     <rs-chart label="Forma física y fatiga por día" [labels]="fitLabels()" [series]="fitSeries()" [dates]="fitDates()" [window]="range()" [height]="240"/>
     <p class="note">Se calcula con el ritmo y el tiempo de cada carrera. Cien puntos equivalen a una hora a {{f.pace(s.threshold())}} /km. No cuenta la bici ni la fuerza.</p>
   }@else{<p>Hacen falta seis semanas seguidas de entrenos para dibujar esta curva.</p>}
-</section>
-<section class="block"><h2>Carga semanal</h2>
+</details>
+<details class="block fold"><summary><h2>Carga semanal</h2></summary>
   <rs-chart label="Carga por semana con margen sugerido" [labels]="weekLabels()" [series]="loadSeries()" [band]="band()" bandName="Margen" [dates]="weekDates()" [window]="16" [height]="220"/>
   <p class="note">La franja gris va de 0,8 a 1,3 veces la media de tus cuatro semanas anteriores. Por encima subes demasiado rápido, así que conviene frenar. Por debajo estás descargando.</p>
-</section>
-<section class="block"><h2>Ritmo medio por mes</h2>
+</details>
+<details class="block fold"><summary><h2>Ritmo medio por mes</h2></summary>
   <rs-chart label="Ritmo medio mensual" [labels]="monthLabels()" [series]="paceSeries()" [dates]="monthDates()" [window]="12" [format]="paceFormat" [invert]="true" [zero]="false" [step]="15" [height]="220"/>
   <p class="note">Cuanto más arriba, más rápido. Mezcla rodajes, series y carreras.</p>
-</section>
-<section class="block">
-  <div class="head"><h2>Reparto de ritmos</h2><div class="seg" role="group" aria-label="Periodo de ritmos">@for(r of zoneRanges;track r.days){<button type="button" [attr.aria-pressed]="zoneDays()===r.days" (click)="zoneDays.set(r.days)">{{r.label}}</button>}</div></div>
+</details>
+<details class="block fold"><summary><h2>Reparto de ritmos</h2></summary>
+  <div class="head"><div class="seg" role="group" aria-label="Periodo de ritmos">@for(r of zoneRanges;track r.days){<button type="button" [attr.aria-pressed]="zoneDays()===r.days" (click)="zoneDays.set(r.days)">{{r.label}}</button>}</div></div>
   <ol class="zones">@for(z of zones();track z.name){<li><span>{{z.name}}<small>{{z.range}}</small></span><span class="zone-track" aria-hidden="true"><i [class]="'z'+$index" [style.width.%]="z.width"></i></span><b>{{z.share}} %</b><span class="zone-time">{{f.hours(z.sec)}}</span></li>}</ol>
   <p class="note">Tiempo corriendo en cada ritmo, kilómetro a kilómetro cuando hay parciales.</p>
-</section>
-<section class="block"><h2>Carrera a pie por año</h2>
+</details>
+<details class="block fold"><summary><h2>Carrera a pie por año</h2></summary>
   <rs-chart label="Kilómetros de carrera por año" [columns]="true" [labels]="yearLabels()" [series]="yearKm()" [axis]="yearTicks()" [table]="false" [format]="kmFormat" [height]="190"/>
   <table class="ledger"><thead><tr><th>Año</th><th>Salidas</th><th>Km</th><th>Tiempo</th></tr></thead><tbody>@for(y of years();track y.year){<tr><th scope="row">{{y.year}}</th><td class="num">{{f.integer(y.sessions)}}</td><td class="num">{{f.integer(y.distanceKm)}}</td><td>{{f.hours(y.durationSec)}}</td></tr>}</tbody></table>
   <p class="note">El historial se está importando desde Strava por bloques. Los años antiguos pueden estar incompletos.</p>
-</section>
-<section class="block">
-  <div class="head"><h2>Comparar años</h2><div class="pickers">
+</details>
+<details class="block fold"><summary><h2>Comparar años</h2></summary>
+  <div class="head"><div class="pickers">
     <label class="pick"><span class="sr">Año</span><select aria-label="Año" (change)="pickA.set(+$any($event.target).value)">@for(y of yearList();track y){<option [value]="y" [selected]="y===yearA()">{{y}}</option>}</select></label>
     <span>contra</span>
     <label class="pick"><span class="sr">Año de referencia</span><select aria-label="Año de referencia" (change)="pickB.set(+$any($event.target).value)">@for(y of yearList();track y){<option [value]="y" [selected]="y===yearB()">{{y}}</option>}</select></label>
@@ -66,14 +68,15 @@ type Measure='km'|'time'|'climb'|'runs';
   <rs-chart label="Kilómetros acumulados de los dos años" [labels]="dayLabels()" [series]="compareSeries()" [axis]="yearAxis" [format]="kmFormat" [height]="220"/>
   <table class="ledger compare"><thead><tr><th>Carrera a pie</th><th>{{yearA()}}</th><th>{{yearB()}}</th></tr></thead><tbody>@for(r of compareRows();track r.name){<tr><th scope="row">{{r.name}}</th><td class="num" [class.best]="r.best===0">{{r.a}}</td><td class="num" [class.best]="r.best===1">{{r.b}}</td></tr>}</tbody></table>
   <p class="note">@if(partial()){Los dos años se cuentan hasta el mismo día.} En color, la cifra más alta o el ritmo más rápido.</p>
-</section>
-<section class="block">
-  <div class="head"><h2>Meses entre años</h2><label class="pick"><span class="sr">Medida</span><select aria-label="Medida por mes y año" (change)="gridMeasure.set($any($event.target).value)"><option value="km">Kilómetros</option><option value="time">Horas</option><option value="runs">Salidas</option></select></label></div>
+</details>
+<details class="block fold"><summary><h2>Meses entre años</h2></summary>
+  <div class="head"><label class="pick"><span class="sr">Medida</span><select aria-label="Medida por mes y año" (change)="gridMeasure.set($any($event.target).value)"><option value="km">Kilómetros</option><option value="time">Horas</option><option value="runs">Salidas</option></select></label></div>
   <div class="grid-scroll"><table class="month-grid"><thead><tr><th scope="col">Mes</th>@for(y of yearList();track y){<th scope="col">{{y}}</th>}</tr></thead><tbody>
     @for(r of monthGrid();track r.name){<tr><th scope="row">{{r.name}}</th>@for(c of r.cells;track $index){<td [class.best]="c.best" [style.--heat]="c.heat">{{c.text}}</td>}</tr>}
   </tbody></table></div>
   <p class="note">Carrera a pie. Cuanto más intenso el color, mayor la cifra. En negrita, el mejor año de cada mes.</p>
-</section>}`})
+</details>}
+</div>`})
 export class ProgressPage{
   readonly s=inject(SeasonService);readonly f=f;readonly state=formState;readonly kmFormat=(n:number)=>f.integer(n)+' km';readonly paceFormat=(n:number)=>f.pace(n);
   readonly ranges=[{label:'6 semanas',days:42},{label:'3 meses',days:92},{label:'1 año',days:365},{label:'Todo',days:99999}];readonly range=signal(92);
@@ -127,8 +130,9 @@ export class ProgressPage{
   readonly yearAxis=f.monthAxis(Array.from({length:365},(_,i)=>addDays(this.s.year+'-01-01',i)));
   readonly measure=signal<Measure>('km');
   readonly tabs=[{id:'evo',label:'Evolución'},{id:'habits',label:'Hábitos'},{id:'goals',label:'Logros'}];readonly tab=signal('evo');
-  readonly unit=signal<'week'|'month'>('week');readonly shown=signal(12);
-  setUnit(u:'week'|'month'){this.unit.set(u);this.shown.set(12);}
+  slide(d:number){const i=this.tabs.findIndex(t=>t.id===this.tab())+d;if(this.tabs[i])this.tab.set(this.tabs[i].id);}
+  readonly unit=signal<'week'|'month'>('week');readonly shown=signal(4);
+  setUnit(u:'week'|'month'){this.unit.set(u);this.shown.set(4);}
   readonly periods=computed(()=>{
     const u=this.unit(),rows=this.s.rows().filter(a=>a.type==='running'),key=u==='week'?monday:monthStart,next=(d:string)=>u==='week'?addDays(d,7):nextMonth(d);
     const first=rows.map(a=>a.date).sort()[0]??this.s.today,out=[];

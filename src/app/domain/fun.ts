@@ -2,7 +2,7 @@ import type {Activity} from './model';
 import {addDays,monday,parseDate,summarize,within} from './metrics';
 const runs=(rows:Activity[])=>rows.filter(a=>a.type==='running');
 /** Distancias aproximadas desde Madrid en línea recta. */
-const TRIPS:[string,number][]=[['Valladolid',162],['Lisboa',503],['París',1050],['Berlín',1870],['Estambul',2740],['Moscú',3440],['Nueva York',5770],['Buenos Aires',10040],['Tokio',10760],['Sídney',17690],['la vuelta al mundo',40075]];
+export const TRIPS:[string,number][]=[['Valladolid',162],['Lisboa',503],['París',1050],['Berlín',1870],['Estambul',2740],['Moscú',3440],['Nueva York',5770],['Buenos Aires',10040],['Tokio',10760],['Sídney',17690],['la vuelta al mundo',40075]];
 export function trip(km:number){
   const done=[...TRIPS].reverse().find(t=>km>=t[1]),next=TRIPS.find(t=>km<t[1]);
   return {done:done?{place:done[0],spare:km-done[1]}:null,next:next?{place:next[0],left:next[1]-km,share:km/next[1]*100}:null};

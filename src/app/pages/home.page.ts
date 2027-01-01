@@ -7,6 +7,10 @@ import * as f from '../domain/format';
 import {ChartComponent} from '../ui/chart.component';
 import {ActivityRowComponent} from '../ui/activity-row.component';
 @Component({standalone:true,imports:[RouterLink,ChartComponent,ActivityRowComponent],template:`
+<section class="block ring-card">
+  <svg viewBox="0 0 120 120" class="ring" role="img" [attr.aria-label]="f.integer(s.thisYear().distanceKm)+' de '+f.integer(s.goal())+' kilómetros'"><circle cx="60" cy="60" r="52"/><circle class="done" cx="60" cy="60" r="52" pathLength="100" [style.stroke-dasharray]="cap(s.thisYear().distanceKm/s.goal()*100)+' 100'"/><text x="60" y="60">{{f.integer(s.thisYear().distanceKm)}}</text><text class="sub" x="60" y="80">de {{f.integer(s.goal())}} km</text></svg>
+  <div><h2>Objetivo {{s.year}}</h2><p><b>{{f.integer(abs(pace()))}} km {{pace()>=0?'por delante':'por detrás'}}</b> del ritmo necesario.</p><p class="note">{{f.km(perWeek())}} km por semana bastan para llegar.</p></div>
+</section>
 <div class="split">
   <section class="block">
     <h1>Esta semana</h1>
@@ -18,8 +22,8 @@ import {ActivityRowComponent} from '../ui/activity-row.component';
   @if(next();as r){<section class="block next-race">
     <h2>Próxima carrera</h2>
     <a routerLink="/carreras" class="countdown"><strong>{{days(r.date!)}}</strong><span>{{days(r.date!)===1?'día':'días'}} para<br><b>{{r.name}}</b></span></a>
+    <p class="pills">@for(d of r.distances;track d.distanceKm){<b>{{f.distanceLabel(d.distanceKm)}}</b>@if(d.elevationM){<b>+{{d.elevationM}} m</b>}}</p>
     <p>{{f.fullDate(r.date!)}}@if(r.dateStatus==='estimated'){ (fecha prevista)}</p>
-    <ul class="plain-rows">@for(d of r.distances;track d.distanceKm){<li><span>{{f.distanceLabel(d.distanceKm)}}</span><span>@if(d.elevationM){{{d.elevationM}} m de subida}</span></li>}</ul>
     <a class="link" routerLink="/carreras">Ver las {{s.races().length}} carreras</a>
   </section>}
 </div>
@@ -32,10 +36,8 @@ import {ActivityRowComponent} from '../ui/activity-row.component';
     <a class="link" routerLink="/progreso">Ver todo el progreso</a>
   </section>}
   <section class="block">
-<h2>Objetivo {{s.year}}</h2>
-    <div class="goal"><p><strong>{{f.integer(s.thisYear().distanceKm)}}</strong> de {{f.integer(s.goal())}} km</p><div class="meter" aria-hidden="true"><i [style.width.%]="cap(s.thisYear().distanceKm/s.goal()*100)"></i></div>
-    <p class="note">Vas <b>{{f.integer(abs(pace()))}} km {{pace()>=0?'por delante':'por detrás'}}</b> del ritmo necesario.</p>
-    <p class="note">{{f.km(perWeek())}} km por semana bastan para llegar. En {{s.year-1}} hiciste {{f.integer(s.lastYear().distanceKm)}} km.</p></div>
+    <h2>Ajustes</h2>
+    <p class="note">En {{s.year-1}} hiciste {{f.integer(s.lastYear().distanceKm)}} km.</p>
     <form class="goal-form" (submit)="saveGoal($event)"><label>Objetivo del año <input name="km" type="number" inputmode="numeric" min="1" max="20000" [value]="s.goal()"> km</label><button class="button small">Guardar</button></form>
   </section>
 </div>

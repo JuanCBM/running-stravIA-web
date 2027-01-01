@@ -4,16 +4,18 @@ import {JourneyComponent} from './journey.component';
 import {SeasonService} from '../domain/season.service';
 import {monday,recordedPace} from '../domain/metrics';
 import {HALF,weekStreak} from '../domain/training';
-import {best,longestStreak,milestones} from '../domain/fun';
+import {TRIPS,best,longestStreak,milestones} from '../domain/fun';
 import * as f from '../domain/format';
 @Component({selector:'rs-achievements',standalone:true,imports:[RouterLink,JourneyComponent],template:`
-<section class="block"><h2>Tu viaje</h2><rs-journey [km]="marks().total"/><a class="link" routerLink="/resumen">Ver tu año en resumen</a></section>
+<section class="block"><h2>Tu viaje</h2><rs-journey [km]="marks().total"/><ol class="route">@for(x of route();track x.place){<li [class.done]="x.done" [class.me]="x.me" [style.animation-delay.ms]="$index*180"><span>{{x.place}}</span><small>{{f.integer(x.km)}} km</small></li>}</ol><a class="link" routerLink="/resumen">Ver tu año en resumen</a></section>
 <section class="block"><h2>Rachas</h2><dl class="tiles"><div><dt>Semanas seguidas ahora</dt><dd>{{streak()}}</dd></div><div><dt>Tu récord de semanas</dt><dd>{{longest()}}</dd></div><div><dt>Carreras oficiales</dt><dd>{{races()}}</dd></div></dl></section>
 <section class="block"><h2>Medallas</h2><ul class="medals">@for(m of medals();track m.name){<li><span>{{m.icon}}</span><div><small>{{m.name}}</small><b>{{m.value}}</b><small>{{m.when}}</small></div></li>}</ul></section>
 `})
 export class AchievementsComponent{
   readonly s=inject(SeasonService);readonly f=f;
   readonly marks=computed(()=>milestones(this.s.rows()));
+  readonly route=computed(()=>{const total=this.marks().total,stops=TRIPS.filter(t=>t[1]<=11000).map(([place,km])=>({place,km,done:total>=km,me:false}));
+    const at=stops.findIndex(x=>!x.done);stops.splice(at<0?stops.length:at,0,{place:'Tú vas por aquí',km:total,done:true,me:true});return stops;});
   readonly streak=computed(()=>weekStreak(this.s.rows(),this.s.today));
   readonly longest=computed(()=>longestStreak(this.s.rows()));
   readonly races=computed(()=>this.s.rows().filter(a=>a.race).length);

@@ -6,11 +6,11 @@ import * as f from '../domain/format';
 import {BarsComponent} from './bars.component';
 @Component({selector:'rs-habits',standalone:true,imports:[BarsComponent],template:`
 @if(s.data().shoes?.length){<section class="block"><h2>Kilómetros por zapatilla en {{s.data().shoes![0].year}}</h2>
-  <ul class="plain-rows">@for(z of s.data().shoes;track z.name){<li><span>{{z.name}}</span><span><b>{{f.oneDecimal(z.km)}} km</b></span></li>}</ul>
+  <div class="shoes"><rs-bars [bars]="shoes()"/></div>
   <p class="note">Foto fija sacada de Strava el 1 de enero de 2027.</p></section>}
 <section class="block"><div class="head"><h2>Constancia</h2><label class="pick"><span class="sr">Año</span><select aria-label="Año del calendario" (change)="year.set($any($event.target).value)">@for(y of years();track y){<option [value]="y" [selected]="y===year()">{{y}}</option>}</select></label></div>
-  <div class="grid-scroll"><div class="dots" role="img" [attr.aria-label]="active()+' días corriendo en '+year()">@for(d of cells();track d.date){<i [class]="'d'+d.level" [title]="d.title"></i>}</div></div>
-  <p class="note"><b>{{active()}} días</b> corriendo en {{year()}}. Más oscuro, más kilómetros. Desliza para ver todo el año.</p></section>
+  <div class="year-dots" role="img" [attr.aria-label]="active()+' días corriendo en '+year()">@for(m of calendar();track m.name){<span>{{m.name}}</span>@for(d of m.days;track d.date){<i [class]="'d'+d.level" [title]="d.title"></i>}}</div>
+  <p class="note"><b>{{active()}} días</b> corriendo en {{year()}}. Cada fila es un mes. Más oscuro, más kilómetros.</p></section>
 <section class="block"><h2>Qué día corres más</h2><rs-bars [bars]="days()"/></section>
 <section class="block"><h2>En qué mes vas más rápido</h2><rs-bars [bars]="months()"/><p class="note">Ritmo medio de todos los años. La barra más larga es el mes más rápido.</p></section>
 <section class="block"><h2>Cuánto sueles correr</h2><rs-bars [bars]="sizes()"/></section>
@@ -28,6 +28,8 @@ export class HabitsComponent{
     const out:{date:string;level:string;title:string}[]=[];
     for(let d=monday(y+'-01-01');d<=y+'-12-31';d=addDays(d,1)){const v=km.get(d);out.push({date:d,level:!d.startsWith(y)?'x':v===undefined?'0':v<5?'1':v<8?'2':v<14?'3':'4',title:f.fullDate(d)+(v?': '+f.oneDecimal(v)+' km':'')});}
     return out;});
+  readonly calendar=computed(()=>Array.from({length:12},(_,i)=>{const mm=String(i+1).padStart(2,'0');return {name:f.monthName('2000-'+mm+'-01').slice(0,1).toUpperCase(),days:this.cells().filter(c=>c.date.startsWith(this.year()+'-'+mm)).concat(Array.from({length:31},(_,k)=>({date:'x'+mm+k,level:'x',title:''}))).slice(0,31)};}));
+  readonly shoes=computed(()=>(this.s.data().shoes??[]).map(z=>({name:z.name,value:z.km,text:f.oneDecimal(z.km)+' km'})));
   readonly active=computed(()=>this.cells().filter(c=>!['x','0'].includes(c.level)).length);
   readonly days=computed(()=>['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].map((name,i)=>{const n=this.runs().filter(a=>weekday(a.date)===i).length;return {name,value:n,text:String(n)};}));
   readonly months=computed(()=>{const rows=Array.from({length:12},(_,i)=>{const mm=String(i+1).padStart(2,'0');return {name:f.monthName('2000-'+mm+'-01'),pace:summarize(this.runs().filter(a=>a.date.slice(5,7)===mm)).paceSecPerKm};}).filter(r=>r.pace!==null);
