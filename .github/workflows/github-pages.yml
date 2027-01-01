@@ -1,36 +1,105 @@
-name: Deploy to GitHub Pages
+name: Validar y publicar Running StravIA
 
 on:
+  pull_request:
+    branches: [master]
   push:
-    branches:
-      - master
+    branches: [master]
+  workflow_dispatch:
+  schedule:
+    - cron: '15 4 * * *'
+
+concurrency:
+  group: running-stravia-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-deploy:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v3
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@v4
         with:
-          node-version: '20'
-          cache: 'npm'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:gh-pages
+      # PRs do not get the private deploy key, even if they originate in this repo.
+      # The private export and deployment are tested only by the master job below.
 
-      - name: Install dependencies
+  build-public:
+    needs: verify
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout web
+        uses: actions/checkout@v4
+        with:
+          path: web
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies before private data is present
+        working-directory: web
+        run: npm ci
+      - name: Verify that the read-only deploy key is configured
+        env:
+          KEY_CONFIGURED: ${{ secrets.ATHLETE_DATA_DEPLOY_KEY != '' }}
         run: |
-          rm -rf package-lock.json node_modules
-          npm install --legacy-peer-deps
-
-      - name: Build
-        run: npm run build:gh-pages
-
-      - name: Add .nojekyll file
-        run: node -e "require('fs').writeFileSync('dist/running-strav-ia-web/browser/.nojekyll', '')"
-
-      - name: Deploy to GitHub Pages
-        uses: JamesIves/github-pages-deploy-action@v4
+          if [ "$KEY_CONFIGURED" != "true" ]; then
+            echo "Configure ATHLETE_DATA_DEPLOY_KEY before publishing."
+            exit 1
+          fi
+      - name: Checkout private source (read only)
+        uses: actions/checkout@v4
         with:
-          folder: dist/running-strav-ia-web/browser  # The folder the action should deploy.
-          branch: gh-pages  # The branch the action should deploy to.
+          repository: JuanCBM/athlete-data
+          ref: master
+          path: athlete-data-private
+          ssh-key: ${{ secrets.ATHLETE_DATA_DEPLOY_KEY }}
+          ssh-strict: true
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Generate and validate strictly allowlisted public JSON
+        working-directory: web
+        run: npm run data:build -- ../athlete-data-private
+      - name: Remove private checkout
+        if: always()
+        run: rm -rf "$GITHUB_WORKSPACE/athlete-data-private"
+      - name: Production build and initial JS budget
+        working-directory: web
+        run: npm run build:gh-pages
+      - name: Verify output JSON schema immediately before deployment
+        working-directory: web
+        run: |
+          node --input-type=module -e "import {readFileSync} from 'node:fs'; import {assertPublic} from './scripts/build-data.mjs'; assertPublic(JSON.parse(readFileSync('dist/running-strav-ia-web/browser/data/athlete.json','utf8')));"
+      - name: Upload only the production output
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web/dist/running-strav-ia-web/browser
+
+  deploy:
+    needs: build-public
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy validated artifact to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
