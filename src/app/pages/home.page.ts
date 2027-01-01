@@ -51,7 +51,7 @@ export class HomePage{
   time(r:Parameters<typeof predictRace>[1],d:Parameters<typeof predictRace>[2]){return predictRace(this.s.rows(),r,d,this.s.today);}
   readonly now=computed(()=>this.s.fitness().at(-1));readonly state=computed(()=>this.now()?formState(this.now()!):null);
   private readonly fit=computed(()=>this.s.fitness().slice(-56));
-  readonly fitLabels=computed(()=>this.fit().map(d=>f.shortDate(d.date)));
+  readonly fitLabels=computed(()=>this.fit().map(d=>f.datedLabel(d.date)));
   readonly fitSeries=computed(()=>[{name:'Forma física',values:this.fit().map(d=>d.fitness),area:true}]);
   readonly fitAxis=computed(()=>f.monthAxis(this.fit().map(d=>d.date)));
   readonly predictions=computed(()=>[5,10,HALF].flatMap(km=>{const p=predict(this.s.rows(),km,this.s.today);return p?[{km,sec:p.durationSec}]:[];}));

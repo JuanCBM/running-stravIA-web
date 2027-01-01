@@ -16,7 +16,8 @@ export function pace(sec:number|null):string{
 export const shortDate=(s:string)=>new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short',timeZone:'UTC'}).format(parseDate(s)).replace('.','');
 export const fullDate=(s:string)=>new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(parseDate(s));
 export const monthName=(s:string)=>new Intl.DateTimeFormat('es-ES',{month:'long',timeZone:'UTC'}).format(parseDate(s));
-export const weekLabel=(s:string)=>shortDate(s)+' – '+shortDate(addDays(s,6));
+export const datedLabel=(s:string)=>shortDate(s)+' '+s.slice(0,4);
+export const weekLabel=(s:string)=>{const end=addDays(s,6);return (s.slice(0,4)===end.slice(0,4)?shortDate(s):datedLabel(s))+' – '+datedLabel(end);};
 export const signed=(n:number|null)=>n===null||!Number.isFinite(n)?'—':(n>0?'+':'')+n0.format(n);
 export const percent=(n:number|null)=>n===null?'—':integer(n)+' %';
 export function distanceLabel(n:number):string{return Math.abs(n-21.0975)<0.001?'Media maratón':Math.abs(n-16.09344)<0.001?'10 millas':number(n)+' km';}

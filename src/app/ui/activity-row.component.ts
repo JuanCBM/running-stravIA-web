@@ -8,7 +8,7 @@ import {IconComponent} from './icon.component';
   selector:'rs-activity-row',standalone:true,imports:[RouterLink,IconComponent],
   template:`
   <a class="activity-row" [routerLink]="['/entrenos',activity().id]" queryParamsHandling="preserve">
-    <span class="activity-date"><strong>{{activity().date.slice(-2)}}</strong><span>{{f.shortDate(activity().date).split(' ').slice(1).join(' ')}}</span></span>
+    <time class="activity-date" [attr.datetime]="activity().date"><strong>{{activity().date.slice(-2)}}</strong><span>{{f.shortDate(activity().date).split(' ').slice(1).join(' ')}}</span><span>{{activity().date.slice(0,4)}}</span></time>
     <div class="activity-name"><strong>{{activity().name}}</strong><span>{{sports[activity().type]}} @if(activity().race){<b class="race-tag">Carrera oficial</b>}</span></div>
     <div class="activity-measure"><strong>{{f.number(activity().distanceKm)}}<small>@if(activity().distanceKm!==null){ km}</small></strong><span>{{activity().type==='running'&&recordedPace(activity())!==null?f.pace(recordedPace(activity()))+' /km':f.duration(activity().durationSec)}}</span></div>
     <rs-icon name="right"/>

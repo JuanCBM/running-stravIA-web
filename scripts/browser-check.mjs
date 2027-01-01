@@ -48,6 +48,8 @@ try{
     }
     await page.goto(url+'entrenos');
     await page.getByRole('heading',{name:'Entrenos',exact:true,level:1}).waitFor();
+    const dates=await page.locator('rs-activity-row time.activity-date').evaluateAll(elements=>elements.map(el=>({date:el.getAttribute('datetime'),text:el.textContent?.trim()??''}))); 
+    assert.ok(dates.length>0&&dates.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.date??'')&&d.text.endsWith(d.date.slice(0,4))), 'Every training row must display its year');
     await page.getByLabel('Buscar',{exact:true}).fill('media');
     await page.waitForURL(/q=media/);
     await page.getByLabel('Actividad',{exact:true}).selectOption('running');

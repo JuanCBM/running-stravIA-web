@@ -44,7 +44,7 @@ export class ProgressPage{
   readonly ranges=[{label:'6 semanas',days:42},{label:'3 meses',days:92},{label:'Todo',days:9999}];readonly range=signal(92);
   readonly now=computed(()=>this.s.fitness().at(-1));
   private readonly fit=computed(()=>this.s.fitness().slice(-this.range()));
-  readonly fitLabels=computed(()=>this.fit().map(d=>f.shortDate(d.date)));readonly fitAxis=computed(()=>f.monthAxis(this.fit().map(d=>d.date)));
+  readonly fitLabels=computed(()=>this.fit().map(d=>f.datedLabel(d.date)));readonly fitAxis=computed(()=>f.monthAxis(this.fit().map(d=>d.date)));
   readonly fitSeries=computed<Series[]>(()=>[{name:'Forma física',values:this.fit().map(d=>d.fitness),area:true},{name:'Fatiga',values:this.fit().map(d=>d.fatigue),tone:'second'}]);
   readonly weeks=computed(()=>weeks(this.s.rows(),this.s.threshold(),this.s.today,16));
   readonly weekLabels=computed(()=>this.weeks().map(w=>f.weekLabel(w.start)));readonly weekAxis=computed(()=>f.monthAxis(this.weeks().map(w=>w.start)));
