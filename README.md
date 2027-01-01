@@ -14,7 +14,7 @@ npm run build:gh-pages
 npm start
 ```
 
-Nunca se debe añadir el JSON generado al repositorio de código. Está excluido en `.gitignore`. No usar datos de ejemplo para simular una publicación: sin un JSON válido, la web muestra un estado de datos no disponibles. Las pruebas unitarias utilizan ejemplos sintéticos aislados.
+Solo se versiona la exportación pública validada. No usar datos de ejemplo para simular una publicación: sin un JSON válido, la web muestra un estado de datos no disponibles. Las pruebas unitarias utilizan ejemplos sintéticos aislados.
 
 Para comprobar el build real con Chromium:
 
@@ -25,18 +25,14 @@ SCREENSHOTS=1 npm run test:browser
 
 La variable opcional `CHROMIUM_PATH` permite utilizar un navegador Chromium ya instalado. Las capturas son de la vista **pública filtrada**, nunca del repositorio privado.
 
-## Publicación y deploy key (una vez)
+## Sincronización y publicación
 
-1. Generar en tu equipo un par exclusivo para esta integración:
-   ```bash
-   ssh-keygen -t ed25519 -C "stravia-pages-readonly" -f ~/.ssh/stravia_pages_ed25519 -N ""
-   ```
-2. En [athlete-data → Settings → Deploy keys](https://github.com/JuanCBM/athlete-data/settings/keys), añadir el contenido de `stravia_pages_ed25519.pub`. No activar **Allow write access**.
-3. En [running-stravIA-web → Settings → Secrets and variables → Actions](https://github.com/JuanCBM/running-stravIA-web/settings/secrets/actions), crear un repository secret llamado **ATHLETE_DATA_DEPLOY_KEY** y pegar únicamente allí el contenido del archivo **sin .pub**. No registrar ni compartir la clave privada en el repositorio, chats, capturas, comandos impresos o logs.
-4. Si deseas, eliminar la copia privada local tras verificar el secret y conservar el mecanismo de rotación/revocación en GitHub. La clave no debe tener otros usos.
-5. En [Settings → Pages](https://github.com/JuanCBM/running-stravIA-web/settings/pages), cambiar Source a **GitHub Actions** cuando se vaya a activar este nuevo workflow. Mantener `gh-pages` intacta como copia de la web anterior. No es necesario entregar un permiso de escritura sobre el código. Restringir el entorno `github-pages` a `master` si hay protección de entornos.
+Al registrar un entrenamiento en athlete-data, ejecuta la sincronización de inmediato. Una tarea diaria de ChatGPT revisa también los cambios a través de la conexión autorizada de GitHub. Actions solo recibe la copia pública. El cron de Actions vuelve a desplegar la copia existente. No lee la fuente privada.
 
-El workflow valida PRs sin acceder al repositorio privado. Solo publica desde `master`, por push, ejecución manual y diario a las 04:15 UTC (05:15 CET / 06:15 CEST). Un fallo de checkout, conversión, validación, test o build impide desplegar; no altera la versión publicada. La fuente privada se clona como un directorio hermano del web y se elimina antes de compilar/publicar. No se suben artefactos de datos brutos. El artefacto de Pages contiene exclusivamente `dist/running-strav-ia-web/browser`.
+1. Lee la fuente completa fuera del proyecto, sin registrar datos brutos. Ejecuta el exportador revisado en un entorno aislado con Node y sin credenciales.
+2. Ejecuta `npm run data:build -- ../athlete-data` y `node scripts/validate-public.mjs`. Ante cualquier error, pérdida inesperada de registros o fuente incompleta, detente.
+3. Si cambia, actualiza exclusivamente `public/data/athlete.json` en master mediante GitHub, comprobando la revisión de partida. El historial de este archivo es público. Nunca añadas los originales.
+4. Comprueba el workflow. GitHub Pages debe usar GitHub Actions como fuente. No se requiere deploy key. La publicación espera a la validación del JSON, los tests y el build. Solo se sube la carpeta compilada.
 
 La ruta base permanece `/running-stravIA-web/`. Los enlaces usan hash routing (por ejemplo `/#/entrenos?type=running`) para que GitHub Pages los sirva directamente sin un backend ni redirecciones de 404.
 
