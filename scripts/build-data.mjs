@@ -194,6 +194,14 @@ export function normalize({sessions, standalonePlans=[], goals=[], catalog=null,
     if(aa.length!==1||bb.length!==1||aa[0].type!==bb[0].type||aa[0].distance_km!==bb[0].distance_km||aa[0].duration_seconds!==bb[0].duration_seconds)fail('conflicting-duplicate');
     dupMarks.set(target.id,[...(dupMarks.get(target.id)??[]),...marksOf(aa[0])]);
   }
+  // Los años posteriores a la foto fija se suman entreno a entreno con la zapatilla anotada.
+  const worn=new Map(),since=shoes?.year??Infinity,known=new Map((shoes?.shoes??[]).map(s=>[s.name.toLowerCase(),s.name]));
+  const wear=(a,date)=>{
+    const year=Number(date.slice(0,4)),km=a.distance_km;
+    if(year<=since||!safeName(a.shoes)||!(km>0))return;
+    const low=a.shoes.toLowerCase();if(!known.has(low))known.set(low,a.shoes);
+    const key=year+'|'+known.get(low);worn.set(key,(worn.get(key)??0)+km);
+  };
   const ordered=[...sessions].sort((a,b)=>a.date.localeCompare(b.date));
   for(const o of ordered){
     if(o.duplicate_of!=null)continue;
@@ -209,6 +217,7 @@ export function normalize({sessions, standalonePlans=[], goals=[], catalog=null,
         fingerprints.add(f);
       }
       activities.push(activity);
+      wear(a,o.date);
       if(type==='running'&&!runId)runId=activity.id;
     }
     if(o.planned_session!=null)plans.push(planOf(o.planned_session,o.date,runId));
@@ -244,7 +253,8 @@ export function normalize({sessions, standalonePlans=[], goals=[], catalog=null,
   }
   if(!activities.length)fail('no-publishable-activities');
   const data={schemaVersion:SCHEMA,activities,plans:plans.sort((a,b)=>a.date.localeCompare(b.date)),events,
-    shoes:shoes===null?[]:shoes.shoes.map(s=>({name:s.name,year:shoes.year,km:s.km}))};
+    shoes:shoes===null?[]:[...shoes.shoes.map(s=>({name:s.name,year:shoes.year,km:s.km})),
+      ...[...worn].map(([key,km])=>{const [year,name]=key.split('|');return {name,year:Number(year),km:Math.round(km*100)/100};})]};
   assertPublic(data);
   return data;
 }

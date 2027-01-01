@@ -5,9 +5,9 @@ import {weekday} from '../domain/fun';
 import * as f from '../domain/format';
 import {BarsComponent} from './bars.component';
 @Component({selector:'rs-habits',standalone:true,imports:[BarsComponent],template:`
-@if(s.data().shoes?.length){<section class="block"><h2>Kilómetros por zapatilla en {{s.data().shoes![0].year}}</h2>
+@if(s.data().shoes?.length){<section class="block"><div class="head"><h2>Zapatillas</h2><label class="pick"><span class="sr">Año</span><select aria-label="Año de las zapatillas" (change)="shoeYear.set(+$any($event.target).value)">@for(y of shoeYears();track y){<option [value]="y" [selected]="y===shoeYearShown()">{{y}}</option>}</select></label></div>
   <div class="shoes"><rs-bars [bars]="shoes()"/></div>
-  <p class="note">Foto fija sacada de Strava el 1 de enero de 2027.</p></section>}
+  <p class="note">@if(shoeYearShown()===snapshot()){Foto fija sacada de Strava el 1 de enero de 2027.}@else{Se suma sola con cada entreno que lleve zapatilla anotada.@if(missing()>0){ Hay {{f.oneDecimal(missing())}} km sin zapatilla.}}</p></section>}
 <section class="block"><div class="head"><h2>Constancia</h2><label class="pick"><span class="sr">Año</span><select aria-label="Año del calendario" (change)="year.set($any($event.target).value)">@for(y of years();track y){<option [value]="y" [selected]="y===year()">{{y}}</option>}</select></label></div>
   <div class="year-dots" role="img" [attr.aria-label]="active()+' días corriendo en '+year()">@for(m of calendar();track m.name){<span>{{m.name}}</span>@for(d of m.days;track d.date){<i [class]="'d'+d.level" [title]="d.title"></i>}}</div>
   <p class="note"><b>{{active()}} días</b> corriendo en {{year()}}. Cada fila es un mes. Más oscuro, más kilómetros.</p></section>
@@ -29,7 +29,12 @@ export class HabitsComponent{
     for(let d=monday(y+'-01-01');d<=y+'-12-31';d=addDays(d,1)){const v=km.get(d);out.push({date:d,level:!d.startsWith(y)?'x':v===undefined?'0':v<5?'1':v<8?'2':v<14?'3':'4',title:f.fullDate(d)+(v?': '+f.oneDecimal(v)+' km':'')});}
     return out;});
   readonly calendar=computed(()=>Array.from({length:12},(_,i)=>{const mm=String(i+1).padStart(2,'0');return {name:f.monthName('2000-'+mm+'-01').slice(0,1).toUpperCase(),days:this.cells().filter(c=>c.date.startsWith(this.year()+'-'+mm)).concat(Array.from({length:31},(_,k)=>({date:'x'+mm+k,level:'x',title:''}))).slice(0,31)};}));
-  readonly shoes=computed(()=>(this.s.data().shoes??[]).map(z=>({name:z.name,value:z.km,text:f.oneDecimal(z.km)+' km'})));
+  private readonly worn=computed(()=>this.s.data().shoes??[]);
+  readonly shoeYears=computed(()=>[...new Set(this.worn().map(z=>z.year))].sort((a,b)=>b-a));
+  readonly snapshot=computed(()=>Math.min(...this.shoeYears()));
+  readonly shoeYear=signal<number|null>(null);readonly shoeYearShown=computed(()=>this.shoeYear()??this.shoeYears()[0]);
+  readonly shoes=computed(()=>this.worn().filter(z=>z.year===this.shoeYearShown()).sort((a,b)=>b.km-a.km).map(z=>({name:z.name,value:z.km,text:f.oneDecimal(z.km)+' km'})));
+  readonly missing=computed(()=>Math.round((this.runs().filter(a=>a.date.startsWith(String(this.shoeYearShown()))).reduce((n,a)=>n+(a.distanceKm??0),0)-this.shoes().reduce((n,z)=>n+z.value,0))*10)/10);
   readonly active=computed(()=>this.cells().filter(c=>!['x','0'].includes(c.level)).length);
   readonly days=computed(()=>['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].map((name,i)=>{const n=this.runs().filter(a=>weekday(a.date)===i).length;return {name,value:n,text:String(n)};}));
   readonly months=computed(()=>{const rows=Array.from({length:12},(_,i)=>{const mm=String(i+1).padStart(2,'0');return {name:f.monthName('2000-'+mm+'-01'),pace:summarize(this.runs().filter(a=>a.date.slice(5,7)===mm)).paceSecPerKm};}).filter(r=>r.pace!==null);
