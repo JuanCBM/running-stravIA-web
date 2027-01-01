@@ -44,9 +44,7 @@ const PHASE = new Map(Object.entries({
 }));
 const MARK_DIST = { half_marathon_seconds:21.0975, twenty_km_seconds:20, ten_miles_seconds:16.09344 };
 const SPORT = new Set(Object.keys(SPORT_LABELS));
-const NAMES = new Set([...Object.values(SPORT_LABELS), ...TRAINING_LABELS.values(), '10 km de Ávila']);
-// Nombres admitidos en la exportación en curso, leídos del repo de datos.
-const REPO_NAMES = new Set();
+const NAMES = new Set([...Object.values(SPORT_LABELS), ...TRAINING_LABELS.values(), '10 km de Ávila', 'Carrera de montaña']);
 const PHASE_NAMES = new Set([...PHASE.values(),'Bloque']);
 const STATUS = new Set(['confirmed','proposal','programmed','unverified']);
 const SCHEMA = 2;
@@ -182,7 +180,6 @@ function itemsOf(o) {
 }
 export function normalize({sessions, standalonePlans=[], goals=[], catalog=null}){
   const races=catalogOf(catalog);
-  for(const [name] of races.values())REPO_NAMES.add(name);
   if(!Array.isArray(sessions)||!sessions.length)fail('no-sessions');
   const byRawId=new Map(),dupMarks=new Map(),indexByDay=new Map(),activities=[],plans=[],fingerprints=new Set();
   for(const o of sessions){
@@ -227,7 +224,7 @@ export function normalize({sessions, standalonePlans=[], goals=[], catalog=null}
   }
   const events=[];
   const single=g=>g.events_of_interest===undefined&&g.planned_races===undefined&&g.status==='candidate'&&safeName(g.name);
-  const add=e=>{if(!events.some(x=>x.name===e.name)){events.push(e);REPO_NAMES.add(e.name);}};
+  const add=e=>{if(!events.some(x=>x.name===e.name))events.push(e);};
   // Un fichero con otro formato se ignora: no debe bloquear la publicación.
   const valid=goals.filter(obj);
   for(const g of valid){
@@ -262,20 +259,20 @@ export function assertPublic(d){
   const ids=new Set();
   for(const a of array(d.activities)){
     exact(a,['id','date','type','name','distanceKm','durationSec','paceSecPerKm','elevationM','splits','race','marks']);
-    safeDate(a.date);if(!SPORT.has(a.type)||!(NAMES.has(a.name)||REPO_NAMES.has(a.name))||typeof a.id!=='string'||!new RegExp('^'+a.date+'-'+a.type+'-[1-9]\\d*$').test(a.id)||ids.has(a.id))fail('public-activity-label');
+    safeDate(a.date);if(!SPORT.has(a.type)||!(NAMES.has(a.name)||(a.race!==null&&a.name===a.race?.name))||typeof a.id!=='string'||!new RegExp('^'+a.date+'-'+a.type+'-[1-9]\\d*$').test(a.id)||ids.has(a.id))fail('public-activity-label');
     ids.add(a.id);allNums(a,['distanceKm','durationSec','paceSecPerKm'],{positive:true});allNums(a,['elevationM']);
     for(const s of array(a.splits)){exact(s,['distanceKm','paceSecPerKm','elevationDeltaM']);allNums(s,['distanceKm','paceSecPerKm'],{positive:true});allNums(s,['elevationDeltaM'],{signed:true});}
-    if(a.race!==null){exact(a.race,['name','distanceKm']);if(!(NAMES.has(a.race.name)||REPO_NAMES.has(a.race.name))||!isN(a.race.distanceKm,{positive:true}))fail('public-race');}
+    if(a.race!==null){exact(a.race,['name','distanceKm']);if(!safeName(a.race.name)||!isN(a.race.distanceKm,{positive:true}))fail('public-race');}
     for(const m of array(a.marks)){exact(m,['distanceKm','durationSec']);if(m.distanceKm===null||m.durationSec===null)fail('public-mark');allNums(m,['distanceKm','durationSec'],{positive:true});}
   }
   for(const p of array(d.plans)){
     exact(p,['date','type','name','status','activityId','targetDistanceKm','targetDistanceRangeKm','targetDurationSec','targetPaceRangeSecPerKm','blocks']);
-    safeDate(p.date);if(!SPORT.has(p.type)||!(NAMES.has(p.name)||REPO_NAMES.has(p.name))||!STATUS.has(p.status)||(p.activityId!==null&&!ids.has(p.activityId)))fail('public-plan');
+    safeDate(p.date);if(!SPORT.has(p.type)||!NAMES.has(p.name)||!STATUS.has(p.status)||(p.activityId!==null&&!ids.has(p.activityId)))fail('public-plan');
     allNums(p,['targetDistanceKm','targetDurationSec'],{positive:true});safePair(p.targetDistanceRangeKm);safePair(p.targetPaceRangeSecPerKm);
     for(const b of array(p.blocks)){exact(b,['name','repetitions','distanceKm','durationSec','paceMinSecPerKm','paceMaxSecPerKm','recoverySec','speedKmh']);if(!PHASE_NAMES.has(b.name))fail('public-phase');allNums(b,['repetitions','distanceKm','durationSec','paceMinSecPerKm','paceMaxSecPerKm','speedKmh'],{positive:true});allNums(b,['recoverySec']);}
   }
 for(const e of array(d.events)){
-    exact(e,['name','date','dateStatus','kind','distances']);if(!REPO_NAMES.has(e.name))fail('public-event');if(e.date!==null)safeDate(e.date);
+    exact(e,['name','date','dateStatus','kind','distances']);if(!safeName(e.name))fail('public-event');if(e.date!==null)safeDate(e.date);
     if((e.date===null)!==(e.dateStatus===null)||![null,'confirmed','estimated'].includes(e.dateStatus)||![null,'road','trail'].includes(e.kind))fail('public-event');
     for(const x of array(e.distances)){exact(x,['distanceKm','elevationM']);if(x.distanceKm===null||!isN(x.distanceKm,{positive:true}))fail('public-event-distance');allNums(x,['elevationM']);}
   }

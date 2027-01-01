@@ -137,9 +137,9 @@ export function raceResult(a:Activity):RaceResult{
   const d=a.race?.distanceKm??null,mark=d!==null?a.marks.find(m=>near(m.distanceKm,d)):undefined;
   return mark?{activity:a,durationSec:mark.durationSec,distanceKm:mark.distanceKm}:{activity:a,durationSec:a.durationSec,distanceKm:a.distanceKm};
 }
-export function lastEdition(race:PlannedRace,rows:Activity[]):RaceResult|null{
-  const key=plain(race.name),found=rows.filter(a=>a.race&&(plain(a.name).includes(key)||plain(a.race.name).includes(key))&&(race.date===null||a.date<race.date)).sort((a,b)=>b.date.localeCompare(a.date))[0];
-  return found?raceResult(found):null;
+export function editions(race:PlannedRace,rows:Activity[]):RaceResult[]{
+  const key=plain(race.name),found=rows.filter(a=>a.race&&(plain(a.name).includes(key)||plain(a.race.name).includes(key))&&(race.date===null||a.date<race.date)).sort((a,b)=>b.date.localeCompare(a.date));
+  return found.map(raceResult);
 }
 export function upcoming(events:PlannedRace[],today:string):PlannedRace[]{
   return events.filter(e=>e.date!==null&&e.date>=today).sort((a,b)=>a.date!.localeCompare(b.date!));

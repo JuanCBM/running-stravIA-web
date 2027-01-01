@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type {Activity,PlannedRace} from './model';
-import {cumulative,efforts,fitnessSeries,lastEdition,load,predict,predictRace,recordsIn,thresholdPace,upcoming,weekStreak,weeks,zoneTimes} from './training';
+import {cumulative,efforts,fitnessSeries,editions,load,predict,predictRace,recordsIn,thresholdPace,upcoming,weekStreak,weeks,zoneTimes} from './training';
 const split=(p:number,d=1)=>({distanceKm:d,paceSecPerKm:p,elevationDeltaM:null});
 const a=(o:Partial<Activity>={}):Activity=>({id:'x',date:'2026-12-01',type:'running',name:'Carrera',distanceKm:10,durationSec:3000,paceSecPerKm:300,elevationM:0,splits:[],race:null,marks:[],...o});
 const ten=a({id:'ten',name:'10 km',durationSec:2780,race:{name:'10 km',distanceKm:10},splits:Array(10).fill(split(277))});
@@ -44,6 +44,6 @@ test('weeks, streak, yearly total, race matching',()=>{
   assert.equal(weekStreak(rows,'2027-01-01'),5);assert.equal(weekStreak(rows,'2027-01-05'),5);assert.equal(weekStreak(rows,'2027-01-12'),0);
   const c=cumulative(rows,2026,'2026-12-30');assert.equal(c[363],50);assert.equal(c[364],null);
   const old=a({name:'Carrera La Antigua',race:{name:'Carrera La Antigua',distanceKm:null}});
-  assert.equal(lastEdition(trail,[old])!.activity,old);assert.equal(lastEdition(trail,[a({name:'La Antigua'})]),null);
+  assert.equal(editions(trail,[old])[0].activity,old);assert.deepEqual(editions(trail,[a({name:'La Antigua'})]),[]);
   assert.deepEqual(upcoming([trail,{...trail,date:null},{...trail,date:'2026-05-30'}],'2027-01-01'),[trail]);
 });
