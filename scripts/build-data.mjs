@@ -2,35 +2,17 @@ import { readdir, readFile, mkdir, writeFile, rename, rm } from 'node:fs/promise
 import { join, resolve, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// Only reviewed, literal labels are eligible for publication. Never copy free text.
-const RACES = new Map([
-  ['XI Trail Íscar',['Trail Castillo de Íscar',16.25]],['VIII TRAIL BURRA',['Trail Tren Burra',12.96]],
-  ['45 Media Media Maratón Valladolid',['Media Media Maratón de Valladolid',5.27]],['Arroyada Trail 2026',['Arroyada Trail',15.29]],
-  ['XXVIII Media Maratón Tordesillas', ['Media Maratón de Tordesillas', 21.0975]],
-  ['XXX Carrera La Antigua', ['Carrera La Antigua', null]],
-  ['XIV Cross Fuensaldaña', ['Cross Fuensaldaña', null]],
-  ['Media Maratón de Valladolid', ['Media Maratón de Valladolid', 21.0975]],
-  ['Media Maratón Valladolid', ['Media Maratón de Valladolid', 21.0975]],
-  ['III Pucela SanSil', ['Pucela SanSil', null]],
-  ['Carrera de montaña vespertina', ['Carrera de montaña', null]],
-]);
-const EVENTS = new Map([
-  ['Trail Íscar','Trail Íscar'], ['Trail Arroyada','Trail Arroyada'], ['Trail Tren Burra','Trail Tren Burra'],
-  ['Ríos de Luz','Ríos de Luz'], ['Carrera de las Familias','Carrera de las Familias'],
-  ['Universitaria de Valladolid','Universitaria de Valladolid'], ['La Antigua','La Antigua'],
-  ['Cortados de Cabezón','Cortados de Cabezón'], ['Pucela Sansil','Pucela SanSil'],
-  ['Cross Contiendas','Cross Contiendas'], ['Corre por una Causa - Valladolid','Corre por una Causa'],
-]);
-// Carreras previstas: nombres revisados, uno a uno.
-const PLANNED = new Set(['Carrera de las Familias','Trail Castillo de Íscar','Ríos de Luz','Trail Tren Burra','Universidad de Valladolid',
-  'Arroyada Trail','La Antigua','Trail Los Cortados','Media Maratón de Valladolid']);
-// Candidatas guardadas una por fichero: nombre del repo -> nombre público revisado.
-const CANDIDATES = new Map([
-  ...['Carrera Inclusiva ASPAYM Castilla y León','Carrera Popular Pedestre Virgen del Villar','Cross Popular e Inclusivo Fuensaldaña',
-    'Fiesta Multicolor de Cabezón de Pisuerga','Legua Popular Ciudad de Valladolid','Legua Real Nocturna de Tordesillas',
-    'Trail Los Cortados','Triatlón Sprint de Dueñas','Triatlón Sprint de Valladolid'].map(n=>[n,n]),
-  ['Media Maratón Ciudad de Valladolid','Media Maratón de Valladolid'],['Cross Contiendas Club Raqueta','Cross Contiendas'],
-]);
+// Los nombres de carrera salen del repo de datos (catálogo y objetivos), nunca de este código.
+// Solo se admiten campos con nombre propio de carrera, no texto libre de entrenos.
+const safeName=v=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=80&&!/[@<>\n]|https?:|www\./i.test(v);
+function catalogOf(c){
+  const map=new Map();
+  for(const [title,v] of Object.entries(c?.races??{})){
+    if(!Array.isArray(v)||!safeName(v[0])||!(v[1]===null||(typeof v[1]==='number'&&v[1]>0)))throw Error('invalid-race-catalog');
+    map.set(title,v);
+  }
+  return map;
+}
 const SPORT_LABELS = { running:'Carrera', cycling:'Bicicleta', strength:'Fuerza', walking:'Caminata', other:'Otro entrenamiento' };
 const TRAINING_LABELS = new Map(Object.entries({
   intervals:'Series', intervals_10x2min:'Series', intervals_5x1000:'Series', intervals_3x2000:'Series',
@@ -62,8 +44,9 @@ const PHASE = new Map(Object.entries({
 }));
 const MARK_DIST = { half_marathon_seconds:21.0975, twenty_km_seconds:20, ten_miles_seconds:16.09344 };
 const SPORT = new Set(Object.keys(SPORT_LABELS));
-const NAMES = new Set([...Object.values(SPORT_LABELS), ...TRAINING_LABELS.values(), ...Array.from(RACES.values(), x=>x[0]), '10 km de Ávila']);
-const EVENT_NAMES = new Set([...EVENTS.values(),...PLANNED,...CANDIDATES.values()]);
+const NAMES = new Set([...Object.values(SPORT_LABELS), ...TRAINING_LABELS.values(), '10 km de Ávila']);
+// Nombres admitidos en la exportación en curso, leídos del repo de datos.
+const REPO_NAMES = new Set();
 const PHASE_NAMES = new Set([...PHASE.values(),'Bloque']);
 const STATUS = new Set(['confirmed','proposal','programmed','unverified']);
 const SCHEMA = 2;
@@ -94,9 +77,9 @@ function typeOf(a) {
   return a.type;
 }
 function label(a, type) { return TRAINING_LABELS.get(a.session_type)??SPORT_LABELS[type]; }
-function raceOf(a) {
+function raceOf(a,catalog) {
   for(const key of ['event','title','name']){
-    const found=RACES.get(a[key]);
+    const found=catalog.get(a[key]);
     if(found) {
       // The generic mountain title does not prove a competition.
       if(a[key]==='Carrera de montaña vespertina')return null;
@@ -130,10 +113,10 @@ function marksOf(a) {
     return time==null?[]:[{distanceKm:d,durationSec:time}];
   });
 }
-function project(a,date,id,duplicateMarks=[]) {
+function project(a,date,id,duplicateMarks=[],catalog=new Map()) {
   if(!obj(a))fail('invalid-activity');
   const type=typeOf(a);
-  const race=raceOf(a);
+  const race=raceOf(a,catalog);
   const marks=[...marksOf(a),...duplicateMarks].filter((m,i,arr)=>arr.findIndex(x=>x.distanceKm===m.distanceKm&&x.durationSec===m.durationSec)===i);
   return {
     id,date,type,name:race?.name??(a.title==='Carrera de montaña vespertina'?'Carrera de montaña':label(a,type)),
@@ -197,7 +180,9 @@ function itemsOf(o) {
   if(typeof o.type!=='string'||typeof o.status!=='string')fail('invalid-legacy-session');
   return [o];
 }
-export function normalize({sessions, standalonePlans=[], goals=[]}){
+export function normalize({sessions, standalonePlans=[], goals=[], catalog=null}){
+  const races=catalogOf(catalog);
+  for(const [name] of races.values())REPO_NAMES.add(name);
   if(!Array.isArray(sessions)||!sessions.length)fail('no-sessions');
   const byRawId=new Map(),dupMarks=new Map(),indexByDay=new Map(),activities=[],plans=[],fingerprints=new Set();
   for(const o of sessions){
@@ -220,7 +205,7 @@ export function normalize({sessions, standalonePlans=[], goals=[]}){
       if(!active(a,o))continue;
       const type=typeOf(a),key=o.date+'-'+type,n=(indexByDay.get(key)??0)+1;
       indexByDay.set(key,n);
-      const activity=project(a,o.date,key+'-'+n,dupMarks.get(o.id)??[]);
+      const activity=project(a,o.date,key+'-'+n,dupMarks.get(o.id)??[],races);
       if(activity.distanceKm!=null&&activity.durationSec!=null){
         const f=[activity.date,activity.type,activity.distanceKm,activity.durationSec].join('|');
         if(fingerprints.has(f))fail('undeclared-identical-activity');
@@ -241,23 +226,23 @@ export function normalize({sessions, standalonePlans=[], goals=[]}){
     if(index>=0)plans.splice(index,1,p);else plans.push(p);
   }
   const events=[];
-  const single=g=>obj(g)&&g.events_of_interest===undefined&&typeof g.name==='string'&&g.status==='candidate';
-  for(const g of goals.filter(g=>!single(g))){
-    if(!obj(g)||!Number.isInteger(g.year)||!Array.isArray(g.events_of_interest))fail('invalid-goals');
-if(g.planned_races!==undefined){
+  const single=g=>g.events_of_interest===undefined&&g.planned_races===undefined&&g.status==='candidate'&&safeName(g.name);
+  const add=e=>{if(!events.some(x=>x.name===e.name)){events.push(e);REPO_NAMES.add(e.name);}};
+  // Un fichero con otro formato se ignora: no debe bloquear la publicación.
+  const valid=goals.filter(obj);
+  for(const g of valid){
+    if(g.planned_races!==undefined){
       if(!Array.isArray(g.planned_races))fail('invalid-planned-races');
-      for(const race of g.planned_races)if(PLANNED.has(race?.name))events.push(plannedOf(race));
-      continue;
+      for(const race of g.planned_races)if(safeName(race?.name))add(plannedOf(race));
+    }else if(Array.isArray(g.events_of_interest)){
+      for(const name of g.events_of_interest)if(safeName(name))add({name,date:null,dateStatus:null,kind:null,distances:[]});
     }
-    for(const name of g.events_of_interest){const reviewed=EVENTS.get(name);if(reviewed&&!events.some(e=>e.name===reviewed))events.push({name:reviewed,date:null,dateStatus:null,kind:null,distances:[]});}
   }
-  // Al final, para no duplicar las que ya están en el listado anual.
-  for(const g of goals.filter(single)){
-    const name=CANDIDATES.get(g.name);
-    if(!name||events.some(e=>e.name===name))continue;
+  // Candidatas sueltas al final, para no duplicar las del listado anual.
+  for(const g of valid.filter(single)){
     if(g.date!=null&&!validDate(g.date))fail('invalid-race-date');
     const km=num(g.distance_km,'race-distance',{positive:true});
-    events.push({name,date:g.date??null,dateStatus:g.date==null?null:g.verification==='confirmed'?'confirmed':'estimated',
+    add({name:g.name,date:g.date??null,dateStatus:g.date==null?null:g.verification==='confirmed'?'confirmed':'estimated',
       kind:null,distances:km===null?[]:[{distanceKm:km,elevationM:null}]});
   }
   if(!activities.length)fail('no-publishable-activities');
@@ -277,20 +262,20 @@ export function assertPublic(d){
   const ids=new Set();
   for(const a of array(d.activities)){
     exact(a,['id','date','type','name','distanceKm','durationSec','paceSecPerKm','elevationM','splits','race','marks']);
-    safeDate(a.date);if(!SPORT.has(a.type)||!NAMES.has(a.name)||typeof a.id!=='string'||!new RegExp('^'+a.date+'-'+a.type+'-[1-9]\\d*$').test(a.id)||ids.has(a.id))fail('public-activity-label');
+    safeDate(a.date);if(!SPORT.has(a.type)||!(NAMES.has(a.name)||REPO_NAMES.has(a.name))||typeof a.id!=='string'||!new RegExp('^'+a.date+'-'+a.type+'-[1-9]\\d*$').test(a.id)||ids.has(a.id))fail('public-activity-label');
     ids.add(a.id);allNums(a,['distanceKm','durationSec','paceSecPerKm'],{positive:true});allNums(a,['elevationM']);
     for(const s of array(a.splits)){exact(s,['distanceKm','paceSecPerKm','elevationDeltaM']);allNums(s,['distanceKm','paceSecPerKm'],{positive:true});allNums(s,['elevationDeltaM'],{signed:true});}
-    if(a.race!==null){exact(a.race,['name','distanceKm']);if(!NAMES.has(a.race.name)||!isN(a.race.distanceKm,{positive:true}))fail('public-race');}
+    if(a.race!==null){exact(a.race,['name','distanceKm']);if(!(NAMES.has(a.race.name)||REPO_NAMES.has(a.race.name))||!isN(a.race.distanceKm,{positive:true}))fail('public-race');}
     for(const m of array(a.marks)){exact(m,['distanceKm','durationSec']);if(m.distanceKm===null||m.durationSec===null)fail('public-mark');allNums(m,['distanceKm','durationSec'],{positive:true});}
   }
   for(const p of array(d.plans)){
     exact(p,['date','type','name','status','activityId','targetDistanceKm','targetDistanceRangeKm','targetDurationSec','targetPaceRangeSecPerKm','blocks']);
-    safeDate(p.date);if(!SPORT.has(p.type)||!NAMES.has(p.name)||!STATUS.has(p.status)||(p.activityId!==null&&!ids.has(p.activityId)))fail('public-plan');
+    safeDate(p.date);if(!SPORT.has(p.type)||!(NAMES.has(p.name)||REPO_NAMES.has(p.name))||!STATUS.has(p.status)||(p.activityId!==null&&!ids.has(p.activityId)))fail('public-plan');
     allNums(p,['targetDistanceKm','targetDurationSec'],{positive:true});safePair(p.targetDistanceRangeKm);safePair(p.targetPaceRangeSecPerKm);
     for(const b of array(p.blocks)){exact(b,['name','repetitions','distanceKm','durationSec','paceMinSecPerKm','paceMaxSecPerKm','recoverySec','speedKmh']);if(!PHASE_NAMES.has(b.name))fail('public-phase');allNums(b,['repetitions','distanceKm','durationSec','paceMinSecPerKm','paceMaxSecPerKm','speedKmh'],{positive:true});allNums(b,['recoverySec']);}
   }
 for(const e of array(d.events)){
-    exact(e,['name','date','dateStatus','kind','distances']);if(!EVENT_NAMES.has(e.name))fail('public-event');if(e.date!==null)safeDate(e.date);
+    exact(e,['name','date','dateStatus','kind','distances']);if(!REPO_NAMES.has(e.name))fail('public-event');if(e.date!==null)safeDate(e.date);
     if((e.date===null)!==(e.dateStatus===null)||![null,'confirmed','estimated'].includes(e.dateStatus)||![null,'road','trail'].includes(e.kind))fail('public-event');
     for(const x of array(e.distances)){exact(x,['distanceKm','elevationM']);if(x.distanceKm===null||!isN(x.distanceKm,{positive:true}))fail('public-event-distance');allNums(x,['elevationM']);}
   }
@@ -314,7 +299,8 @@ async function jsonFiles(root,optional=false) {
 }
 export async function buildData(source,output){
   const root=resolve(source);
-  const data=normalize({sessions:await jsonFiles(join(root,'data/sessions')),standalonePlans:await jsonFiles(join(root,'data/plans'),true),goals:await jsonFiles(join(root,'data/goals'),true)});
+  const data=normalize({sessions:await jsonFiles(join(root,'data/sessions')),standalonePlans:await jsonFiles(join(root,'data/plans'),true),goals:await jsonFiles(join(root,'data/goals'),true),
+    catalog:JSON.parse(await readFile(join(root,'data/catalog/official-races.json'),'utf8'))});
   assertPublic(data);
   const target=resolve(output),temp=target+'.tmp';
   await mkdir(dirname(target),{recursive:true});
