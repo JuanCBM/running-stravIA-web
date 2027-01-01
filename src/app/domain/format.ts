@@ -30,7 +30,7 @@ const shortMonth=(s:string)=>new Intl.DateTimeFormat('es-ES',{month:'short',time
 export function monthAxis(dates:string[]):Record<number,string>{
   const at:number[]=[];
   dates.forEach((d,i)=>{if(i>0&&d.slice(0,7)!==dates[i-1].slice(0,7))at.push(i);});
-  const skip=Math.ceil(at.length/7),out:Record<number,string>={};
-  at.forEach((i,k)=>{if(k%skip===0)out[i]=shortMonth(dates[i]);});
+  const skip=Math.ceil(at.length/5),out:Record<number,string>={};
+  at.forEach((i,k)=>{if(k%skip===0)out[i]=shortMonth(dates[i])+' '+dates[i].slice(2,4);});
   return out;
 }

@@ -13,11 +13,11 @@ import * as f from '../domain/format';
     <div class="season-months">@for(m of 'EFMAMJJASOND'.split('');track $index){<span>{{m}}</span>}</div>
   </div>
   <p class="note season-key"><i></i> fecha oficial <i class="est"></i> fecha prevista, aún por confirmar</p>
-  @if(cluster();as c){<p class="lead"><b>{{c.n}} carreras en {{c.days}} días</b>, del {{f.shortDate(c.from)}} al {{f.shortDate(c.to)}}. Elige una o dos para ir a por tiempo y usa el resto de rodaje.</p>}
+  @if(cluster();as c){<p class="lead"><b>{{c.n}} carreras en {{c.days}} días</b>, del {{f.datedLabel(c.from)}} al {{f.datedLabel(c.to)}}. Elige una o dos para ir a por tiempo y usa el resto de rodaje.</p>}
 </section>
 <ol class="races">@for(r of list();track r.race.name){
   <li [class.first]="$index===0">
-    <div class="race-date"><strong>{{r.day}}</strong><span>{{f.monthName(r.race.date!)}}</span></div>
+    <div class="race-date"><strong>{{r.day}}</strong><span>{{f.monthName(r.race.date!)}}</span><span>{{r.race.date!.slice(0,4)}}</span></div>
     <div class="race-body"><h2>{{r.race.name}}</h2>
       <p>Faltan {{r.days}} días. {{r.race.kind==='trail'?'Montaña':'Asfalto o mixto'}}. @if(r.race.dateStatus==='estimated'){<span class="est-tag">Fecha prevista</span>}</p>
       <ul class="plain-rows">@for(d of r.distances;track d.km){<li><span>{{f.distanceLabel(d.km)}}@if(d.climb){, {{d.climb}} m de subida}</span><span>@if(d.sec){estimado <b>{{f.duration(f.round(d.sec,10))}}</b>, {{f.pace(d.sec/d.km)}} /km}@else{sin estimación}</span></li>}</ul>

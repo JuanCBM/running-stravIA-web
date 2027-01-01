@@ -20,6 +20,9 @@ type Measure='km'|'time'|'climb'|'runs';
   <rs-chart label="Carga por semana con margen sugerido" [labels]="weekLabels()" [series]="loadSeries()" [band]="band()" bandName="Margen" [axis]="weekAxis()" [height]="220"/>
   <p class="note">La franja gris va de 0,8 a 1,3 veces la media de tus cuatro semanas anteriores. Por encima subes rápido; por debajo descargas.</p>
 </section>
+<section class="block"><h2>Carrera a pie por año</h2>
+  <table class="ledger"><thead><tr><th>Año</th><th>Salidas</th><th>Km</th><th>Tiempo</th></tr></thead><tbody>@for(y of years();track y.year){<tr><th scope="row">{{y.year}}</th><td class="num">{{f.integer(y.sessions)}}</td><td class="num">{{f.integer(y.distanceKm)}}</td><td>{{f.hours(y.durationSec)}}</td></tr>}</tbody></table>
+</section>
 <section class="block">
   <div class="head"><h2>{{s.year}} frente a {{s.year-1}}</h2><form class="goal-form" (submit)="saveGoal($event)"><label>Objetivo del año <input name="km" type="number" inputmode="numeric" min="1" max="20000" [value]="s.goal()"> km</label><button class="button small">Guardar</button></form></div>
   <rs-chart label="Kilómetros acumulados por día del año" [labels]="dayLabels()" [series]="yearSeries()" [axis]="yearAxis" [format]="kmFormat" [reference]="s.goal()" referenceName="Objetivo" [height]="240" [start]="dayIndex"/>
@@ -50,6 +53,8 @@ export class ProgressPage{
   readonly weekLabels=computed(()=>this.weeks().map(w=>f.weekLabel(w.start)));readonly weekAxis=computed(()=>f.monthAxis(this.weeks().map(w=>w.start)));
   readonly loadSeries=computed<Series[]>(()=>[{name:'Carga',values:this.weeks().map(w=>w.load),dots:true}]);
   readonly band=computed(()=>this.weeks().map(w=>w.low!==null&&w.high!==null?[w.low,w.high] as [number,number]:null));
+  readonly years=computed(()=>[...new Set(this.s.rows().filter(a=>a.type==='running').map(a=>a.date.slice(0,4)))].sort().reverse()
+    .map(year=>({year,...summarize(within(this.s.rows(),year+'-01-01',year+'-12-31'))})));
   readonly dayIndex=Math.min(364,dayDifference(this.s.year+'-01-01',this.s.today));
   readonly dayLabels=computed(()=>Array.from({length:365},(_,i)=>f.shortDate(addDays(this.s.year+'-01-01',i))));
   readonly yearAxis=f.monthAxis(Array.from({length:365},(_,i)=>addDays(this.s.year+'-01-01',i)));
