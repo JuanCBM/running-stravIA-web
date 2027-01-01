@@ -17,10 +17,13 @@ export interface Plan {
   targetDistanceKm:number|null; targetDurationSec:number|null;
   targetDistanceRangeKm:[number,number]|null; targetPaceRangeSecPerKm:[number,number]|null; blocks:PlanBlock[];
 }
-export interface EventInterest {name:string;date:string|null;}
-export interface AthleteData {schemaVersion:1;activities:Activity[];plans:Plan[];events:EventInterest[];}
+export interface PlannedRace {
+  name:string;date:string|null;dateStatus:'confirmed'|'estimated'|null;kind:'road'|'trail'|null;
+  distances:{distanceKm:number;elevationM:number|null}[];
+}
+export interface AthleteData {schemaVersion:2;activities:Activity[];plans:Plan[];events:PlannedRace[];}
 export const SPORTS: Record<Sport,string> = {
-  running:'Running', cycling:'Bicicleta', strength:'Fuerza', walking:'Caminata', other:'Otros'
+  running:'Carrera', cycling:'Bicicleta', strength:'Fuerza', walking:'Caminata', other:'Otros'
 };
 export const PLAN_STATUS: Record<PlanStatus,string> = {
   confirmed:'Confirmado', proposal:'Propuesta', programmed:'Programado', unverified:'Sin confirmar'

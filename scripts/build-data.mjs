@@ -4,6 +4,8 @@ import { pathToFileURL } from 'node:url';
 
 // Only reviewed, literal labels are eligible for publication. Never copy free text.
 const RACES = new Map([
+  ['XI Trail Íscar',['Trail Castillo de Íscar',16.25]],['VIII TRAIL BURRA',['Trail Tren Burra',12.96]],
+  ['45 Media Media Maratón Valladolid',['Media Media Maratón de Valladolid',5.27]],['Arroyada Trail 2026',['Arroyada Trail',15.29]],
   ['XXVIII Media Maratón Tordesillas', ['Media Maratón de Tordesillas', 21.0975]],
   ['XXX Carrera La Antigua', ['Carrera La Antigua', null]],
   ['XIV Cross Fuensaldaña', ['Cross Fuensaldaña', null]],
@@ -19,6 +21,9 @@ const EVENTS = new Map([
   ['Cortados de Cabezón','Cortados de Cabezón'], ['Pucela Sansil','Pucela SanSil'],
   ['Cross Contiendas','Cross Contiendas'], ['Corre por una Causa - Valladolid','Corre por una Causa'],
 ]);
+// Carreras previstas: nombres revisados, uno a uno.
+const PLANNED = new Set(['Carrera de las Familias','Trail Castillo de Íscar','Ríos de Luz','Trail Tren Burra','Universidad de Valladolid',
+  'Arroyada Trail','La Antigua','Trail Los Cortados','Media Maratón de Valladolid']);
 const SPORT_LABELS = { running:'Carrera', cycling:'Bicicleta', strength:'Fuerza', walking:'Caminata', other:'Otro entrenamiento' };
 const TRAINING_LABELS = new Map(Object.entries({
   intervals:'Series', intervals_10x2min:'Series', intervals_5x1000:'Series', intervals_3x2000:'Series',
@@ -51,10 +56,10 @@ const PHASE = new Map(Object.entries({
 const MARK_DIST = { half_marathon_seconds:21.0975, twenty_km_seconds:20, ten_miles_seconds:16.09344 };
 const SPORT = new Set(Object.keys(SPORT_LABELS));
 const NAMES = new Set([...Object.values(SPORT_LABELS), ...TRAINING_LABELS.values(), ...Array.from(RACES.values(), x=>x[0]), '10 km de Ávila']);
-const EVENT_NAMES = new Set(EVENTS.values());
+const EVENT_NAMES = new Set([...EVENTS.values(),...PLANNED]);
 const PHASE_NAMES = new Set([...PHASE.values(),'Bloque']);
 const STATUS = new Set(['confirmed','proposal','programmed','unverified']);
-const SCHEMA = 1;
+const SCHEMA = 2;
 
 function fail(code) { throw new Error(code); }
 function obj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -163,6 +168,13 @@ function planOf(p,date,activityId,type='running',standalone=false){
     targetPaceRangeSecPerKm:paceRange,blocks:(p.blocks??[]).map(blockOf)
   };
 }
+function plannedOf(r){
+  if(r.date!=null&&!validDate(r.date))fail('invalid-race-date');
+  if(r.date!=null&&!['confirmed','estimated'].includes(r.date_status))fail('invalid-race-date-status');
+  if(!['road','trail'].includes(r.kind)||!Array.isArray(r.distances))fail('invalid-planned-race');
+  return {name:r.name,date:r.date??null,dateStatus:r.date!=null?r.date_status:null,kind:r.kind,
+    distances:r.distances.map(d=>({distanceKm:num(d?.distance_km,'race-distance',{positive:true}),elevationM:num(d?.elevation_gain_m,'race-elevation')}))};
+}
 function active(a,o) {
   if(a.completion_status!=null&&!['started_completion_not_reported','completed'].includes(a.completion_status))fail('unknown-completion-status');
   return o.status!=='in_progress'&&o.status!=='planned_not_completed'&&a.completion_status!=='started_completion_not_reported';
@@ -224,7 +236,12 @@ export function normalize({sessions, standalonePlans=[], goals=[]}){
   const events=[];
   for(const g of goals){
     if(!obj(g)||!Number.isInteger(g.year)||!Array.isArray(g.events_of_interest))fail('invalid-goals');
-    for(const name of g.events_of_interest){const reviewed=EVENTS.get(name);if(reviewed&&!events.some(e=>e.name===reviewed))events.push({name:reviewed,date:null});}
+if(g.planned_races!==undefined){
+      if(!Array.isArray(g.planned_races))fail('invalid-planned-races');
+      for(const race of g.planned_races)if(PLANNED.has(race?.name))events.push(plannedOf(race));
+      continue;
+    }
+    for(const name of g.events_of_interest){const reviewed=EVENTS.get(name);if(reviewed&&!events.some(e=>e.name===reviewed))events.push({name:reviewed,date:null,dateStatus:null,kind:null,distances:[]});}
   }
   if(!activities.length)fail('no-publishable-activities');
   const data={schemaVersion:SCHEMA,activities,plans:plans.sort((a,b)=>a.date.localeCompare(b.date)),events};
@@ -239,7 +256,7 @@ function array(v){if(!Array.isArray(v))fail('public-schema-array');return v;}
 function safeDate(v){if(!validDate(v))fail('public-schema-date');}
 function safePair(v){if(v!==null&&(!Array.isArray(v)||v.length!==2||v.some(x=>x===null||!isN(x,{positive:true}))||v[0]>v[1]))fail('public-schema-range');}
 export function assertPublic(d){
-  exact(d,['schemaVersion','activities','plans','events']);if(d.schemaVersion!==1)fail('public-schema-version');
+  exact(d,['schemaVersion','activities','plans','events']);if(d.schemaVersion!==SCHEMA)fail('public-schema-version');
   const ids=new Set();
   for(const a of array(d.activities)){
     exact(a,['id','date','type','name','distanceKm','durationSec','paceSecPerKm','elevationM','splits','race','marks']);
@@ -255,7 +272,11 @@ export function assertPublic(d){
     allNums(p,['targetDistanceKm','targetDurationSec'],{positive:true});safePair(p.targetDistanceRangeKm);safePair(p.targetPaceRangeSecPerKm);
     for(const b of array(p.blocks)){exact(b,['name','repetitions','distanceKm','durationSec','paceMinSecPerKm','paceMaxSecPerKm','recoverySec','speedKmh']);if(!PHASE_NAMES.has(b.name))fail('public-phase');allNums(b,['repetitions','distanceKm','durationSec','paceMinSecPerKm','paceMaxSecPerKm','speedKmh'],{positive:true});allNums(b,['recoverySec']);}
   }
-  for(const e of array(d.events)){exact(e,['name','date']);if(!EVENT_NAMES.has(e.name))fail('public-event');if(e.date!==null)safeDate(e.date);}
+for(const e of array(d.events)){
+    exact(e,['name','date','dateStatus','kind','distances']);if(!EVENT_NAMES.has(e.name))fail('public-event');if(e.date!==null)safeDate(e.date);
+    if((e.date===null)!==(e.dateStatus===null)||![null,'confirmed','estimated'].includes(e.dateStatus)||![null,'road','trail'].includes(e.kind))fail('public-event');
+    for(const x of array(e.distances)){exact(x,['distanceKm','elevationM']);if(x.distanceKm===null||!isN(x.distanceKm,{positive:true}))fail('public-event-distance');allNums(x,['elevationM']);}
+  }
   return true;
 }
 async function jsonFiles(root,optional=false) {

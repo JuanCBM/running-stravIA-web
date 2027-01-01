@@ -20,3 +20,16 @@ export const weekLabel=(s:string)=>shortDate(s)+' – '+shortDate(addDays(s,6));
 export const signed=(n:number|null)=>n===null||!Number.isFinite(n)?'—':(n>0?'+':'')+n0.format(n);
 export const percent=(n:number|null)=>n===null?'—':integer(n)+' %';
 export function distanceLabel(n:number):string{return Math.abs(n-21.0975)<0.001?'Media maratón':Math.abs(n-16.09344)<0.001?'10 millas':number(n)+' km';}
+const d1=new Intl.NumberFormat('es-ES',{maximumFractionDigits:1});
+export const oneDecimal=(n:number)=>d1.format(n);
+export const hours=(sec:number)=>{const m=Math.round(sec/60),h=Math.floor(m/60);return h?h+' h '+String(m%60).padStart(2,'0')+' min':m+' min';};
+export const round=(n:number,to:number)=>Math.round(n/to)*to;
+const shortMonth=(s:string)=>new Intl.DateTimeFormat('es-ES',{month:'short',timeZone:'UTC'}).format(parseDate(s)).replace('.','');
+/** Etiqueta el primer punto de cada mes, sin amontonarlas. */
+export function monthAxis(dates:string[]):Record<number,string>{
+  const at:number[]=[];
+  dates.forEach((d,i)=>{if(i>0&&d.slice(0,7)!==dates[i-1].slice(0,7))at.push(i);});
+  const skip=Math.ceil(at.length/7),out:Record<number,string>={};
+  at.forEach((i,k)=>{if(k%skip===0)out[i]=shortMonth(dates[i]);});
+  return out;
+}

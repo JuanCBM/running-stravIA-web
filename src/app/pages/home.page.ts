@@ -1,72 +1,61 @@
 import {Component,computed,inject} from '@angular/core';
 import {RouterLink} from '@angular/router';
-import {DataService} from '../domain/data.service';
-import {madridDate,periodFor,previousPeriod,summarize,within,changePercent,trends,addDays,dayDifference} from '../domain/metrics';
+import {SeasonService} from '../domain/season.service';
+import {dayDifference} from '../domain/metrics';
+import {HALF,formState,predict,predictRace,weekStreak,weeks} from '../domain/training';
 import * as f from '../domain/format';
-import {BarChartComponent} from '../ui/bar-chart.component';
+import {ChartComponent} from '../ui/chart.component';
 import {ActivityRowComponent} from '../ui/activity-row.component';
-import {IconComponent} from '../ui/icon.component';
-@Component({standalone:true,imports:[RouterLink,BarChartComponent,ActivityRowComponent,IconComponent],
-template:`
-<header class="page-heading">
-  <div><p class="eyebrow">Cuaderno de carrera</p><h1>Tu temporada</h1><p>Último registro: {{f.fullDate(latest())}}.</p></div>
-  <span class="date-chip">{{todayYear}}</span>
-</header>
-<section class="hero-week">
-  <div class="week-main">
-    <p class="hero-label">Esta semana <span>·</span> {{f.weekLabel(period.start)}}</p>
-    <div class="hero-number">{{summary().distanceCount?f.km(summary().distanceKm):'—'}} <span>km</span></div>
-    <p>{{summary().sessions}} {{summary().sessions===1?'sesión de running':'sesiones de running'}} registradas @if(period.partial){ · semana en curso}</p>
-    @if(summary().distanceCount&&previous().distanceCount){<div class="hero-compare">{{f.signed(delta())}} % frente al mismo periodo anterior</div>}
-    @else {<div class="hero-compare">Sin comparación de volumen suficiente</div>}
-  </div>
-  <div class="week-breakdown">
-    <div class="week-stats">
-      <div><span>Tiempo registrado</span><strong>{{summary().durationCount?f.duration(summary().durationSec):'—'}}</strong></div>
-      <div><span>Ritmo medio</span><strong>{{f.pace(summary().paceSecPerKm)}} <small>min/km</small></strong></div>
-      <div><span>Desnivel +</span><strong>{{summary().elevationCount?f.integer(summary().elevationM):'—'}} <small>m</small></strong></div>
-    </div>
-    <div class="week-days" aria-label="Distancia registrada por día">
-      @for(day of days();track day.date){<div [class.future]="day.date>today" [class.today]="day.date===today" [attr.aria-label]="day.date+', '+(day.count?f.km(day.km)+' kilómetros':day.date>today?'día futuro':'sin distancia registrada')"><span>{{day.label}}</span><strong>{{day.count?f.km(day.km):'—'}}</strong></div>}
-    </div>
-  </div>
-</section>
-<div class="data-caption">Ritmo medio = tiempo total / distancia total, solo en sesiones con ambas métricas. Los días sin registro no se consideran descanso.</div>
-<div class="dashboard-grid">
-  <section class="panel trend-panel">
-    <div class="section-head"><div><p class="eyebrow">Últimas 8 semanas</p><h2>Continuidad</h2></div><a class="text-link" routerLink="/progreso">Ver progreso <rs-icon name="arrow"/></a></div>
-    <rs-bar-chart [points]="weekly()" label="Kilómetros de running registrados por semana"/>
+@Component({standalone:true,imports:[RouterLink,ChartComponent,ActivityRowComponent],template:`
+<div class="split">
+  <section class="block">
+    <h1>Esta semana</h1>
+    <dl class="figures big"><div><dt>Distancia</dt><dd>{{f.km(week().km)}}<small> km</small></dd></div><div><dt>Tiempo</dt><dd>{{f.hours(week().sec)}}</dd></div><div><dt>Carreras</dt><dd>{{week().sessions}}</dd></div></dl>
+    <h2 class="minor">Últimas 12 semanas</h2>
+    <rs-chart label="Kilómetros por semana" [labels]="weekLabels()" [series]="weekSeries()" [axis]="weekAxis()" [format]="kmFormat" [height]="190"/>
+    @if(streak()>1){<p class="note">Llevas <b>{{streak()}} semanas seguidas</b> saliendo a correr.</p>}
   </section>
-  <section class="panel next-panel">
-    <div class="section-head"><div><p class="eyebrow">Horizonte</p><h2>Próxima carrera</h2></div><rs-icon name="trophy"/></div>
-    @if(nextRace();as e){<div class="countdown">{{daysUntil(e.date!)}}<span>días</span></div><h3>{{e.name}}</h3><p>{{f.fullDate(e.date!)}}</p>}
-    @else{<div class="race-empty"><span aria-hidden="true" class="race-flag">///</span><h3>Sin fecha confirmada</h3><p>{{data().events.length}} carreras de interés en el calendario.</p></div>}
-    <a class="text-link" routerLink="/carreras">Carreras y marcas <rs-icon name="arrow"/></a>
-
+  @if(next();as r){<section class="block next-race">
+    <h2>Próxima carrera</h2>
+    <a routerLink="/carreras" class="countdown"><strong>{{days(r.date!)}}</strong><span>{{days(r.date!)===1?'día':'días'}} para<br><b>{{r.name}}</b></span></a>
+    <p>{{f.fullDate(r.date!)}}@if(r.dateStatus==='estimated'){ (fecha prevista)}</p>
+    <ul class="plain-rows">@for(d of r.distances;track d.distanceKm){<li><span>{{f.distanceLabel(d.distanceKm)}}@if(d.elevationM){, {{d.elevationM}} m de subida}</span><span>@if(time(r,d);as t){hoy harías unos <b>{{f.duration(f.round(t,10))}}</b>}@else{sin estimación}</span></li>}</ul>
+    <a class="link" routerLink="/carreras">Ver las {{s.races().length}} carreras</a>
+  </section>}
+</div>
+<div class="split">
+  @if(now();as d){<section class="block">
+    <h2>Forma: {{state()!.label.toLowerCase()}}</h2><p class="lead">{{state()!.text}}</p>
+    <rs-chart label="Forma de las últimas ocho semanas" [labels]="fitLabels()" [series]="fitSeries()" [axis]="fitAxis()" [height]="170"/>
+    <a class="link" routerLink="/progreso">Ver todo el progreso</a>
+  </section>}
+  <section class="block">
+    <h2>Lo que harías hoy</h2><p class="lead">Estimación con tu mejor esfuerzo de los últimos seis meses.</p>
+    <table class="ledger"><tbody>@for(p of predictions();track p.km){<tr><th scope="row">{{f.distanceLabel(p.km)}}</th><td class="num">{{f.duration(p.sec)}}</td><td>{{f.pace(p.sec/p.km)}} /km</td></tr>}</tbody></table>
+    <a class="link" routerLink="/marcas">Ver tus marcas</a>
+    <h2 class="gap">Objetivo {{s.year}}</h2>
+    <div class="goal"><p><strong>{{f.integer(s.thisYear().distanceKm)}}</strong> de {{f.integer(s.goal())}} km</p><div class="meter" aria-hidden="true"><i [style.width.%]="cap(s.thisYear().distanceKm/s.goal()*100)"></i></div>
+    <p class="note">{{f.km(perWeek())}} km por semana bastan para llegar. En {{s.year-1}} hiciste {{f.integer(s.lastYear().distanceKm)}} km.</p></div>
   </section>
 </div>
-<section class="panel recent-panel">
-  <div class="section-head"><div><p class="eyebrow">Histórico</p><h2>Últimos entrenos</h2></div><a class="text-link" routerLink="/entrenos">Ver todos <rs-icon name="arrow"/></a></div>
-  @for(a of recent();track a.id){<rs-activity-row [activity]="a"/>} @empty {<p>Sin actividades registradas.</p>}
-</section>
-`})
+<section class="block"><h2>Últimos entrenos</h2>@for(a of recent();track a.id){<rs-activity-row [activity]="a"/>}<a class="link" routerLink="/entrenos">Ver todos</a></section>`})
 export class HomePage{
-  readonly data=computed(()=>injectSafe(this.store)); private readonly store=inject(DataService);
-  readonly today=madridDate();readonly todayYear=this.today.slice(0,4);readonly f=f;
-  readonly period=periodFor(this.today,'week',this.today);readonly prev=previousPeriod(this.period,'week');
-  readonly summary=computed(()=>summarize(within(this.data().activities,this.period.start,this.period.end)));
-  readonly previous=computed(()=>summarize(within(this.data().activities,this.prev.start,this.prev.end)));
-  readonly delta=computed(()=>changePercent(this.summary().distanceKm,this.previous().distanceKm));
-  readonly weekly=computed(()=>trends(this.data().activities,this.today,'week',8).map(p=>({
-    label:f.shortDate(p.start),value:p.summary.distanceCount?p.summary.distanceKm:null,display:p.summary.distanceCount?f.km(p.summary.distanceKm)+' km':'—',
-    detail:p.summary.sessions+' sesiones · '+(p.summary.distanceCount?f.km(p.summary.distanceKm)+' km registrados':'sin distancia registrada'),partial:p.partial
-  })));
-  readonly days=computed(()=>['L','M','X','J','V','S','D'].map((label,i)=>{
-    const date=addDays(this.period.start,i),s=summarize(within(this.data().activities,date,date));return{label,date,km:s.distanceKm,count:s.distanceCount};
-  }));
-  readonly recent=computed(()=>[...this.data().activities].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5));
-  readonly latest=computed(()=>this.recent()[0]?.date??this.today);
-  readonly nextRace=computed(()=>this.data().events.filter(e=>e.date!==null&&e.date>=this.today).sort((a,b)=>a.date!.localeCompare(b.date!))[0]);
-  daysUntil(date:string){return dayDifference(this.today,date);}
+  readonly s=inject(SeasonService);readonly f=f;readonly kmFormat=(n:number)=>f.oneDecimal(n)+' km';
+  readonly weeks=computed(()=>weeks(this.s.rows(),this.s.threshold(),this.s.today,12));readonly week=computed(()=>this.weeks()[11]);
+  readonly weekLabels=computed(()=>this.weeks().map(w=>f.weekLabel(w.start)));
+  readonly weekSeries=computed(()=>[{name:'Distancia',values:this.weeks().map(w=>w.km),area:true,dots:true}]);
+  readonly weekAxis=computed(()=>f.monthAxis(this.weeks().map(w=>w.start)));
+  readonly streak=computed(()=>weekStreak(this.s.rows(),this.s.today));
+  readonly next=computed(()=>this.s.races()[0]);
+  days(d:string){return dayDifference(this.s.today,d);}
+  time(r:Parameters<typeof predictRace>[1],d:Parameters<typeof predictRace>[2]){return predictRace(this.s.rows(),r,d,this.s.today);}
+  readonly now=computed(()=>this.s.fitness().at(-1));readonly state=computed(()=>this.now()?formState(this.now()!):null);
+  private readonly fit=computed(()=>this.s.fitness().slice(-56));
+  readonly fitLabels=computed(()=>this.fit().map(d=>f.shortDate(d.date)));
+  readonly fitSeries=computed(()=>[{name:'Forma física',values:this.fit().map(d=>d.fitness),area:true}]);
+  readonly fitAxis=computed(()=>f.monthAxis(this.fit().map(d=>d.date)));
+  readonly predictions=computed(()=>[5,10,HALF].flatMap(km=>{const p=predict(this.s.rows(),km,this.s.today);return p?[{km,sec:p.durationSec}]:[];}));
+  readonly perWeek=computed(()=>Math.max(0,this.s.goal()-this.s.thisYear().distanceKm)/Math.max(1,(dayDifference(this.s.today,this.s.year+'-12-31')+1)/7));
+  readonly recent=computed(()=>[...this.s.rows()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4));
+  cap(n:number){return Math.max(0,Math.min(100,n));}
 }
-function injectSafe(store:DataService){return store.data()!;}
