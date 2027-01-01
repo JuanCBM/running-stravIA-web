@@ -27,12 +27,14 @@ La variable opcional `CHROMIUM_PATH` permite utilizar un navegador Chromium ya i
 
 ## Sincronización y publicación
 
-Al registrar un entrenamiento en athlete-data, ejecuta la sincronización de inmediato. Una tarea diaria de ChatGPT revisa también los cambios a través de la conexión autorizada de GitHub. Actions solo recibe la copia pública. El cron de Actions vuelve a desplegar la copia existente. No lee la fuente privada.
+Al subir un entrenamiento a `athlete-data`, su workflow `publicar-web.yml` genera aquí la copia filtrada con `scripts/build-data.mjs`, la valida y actualiza `public/data/athlete.json` en master, lo que lanza la publicación. Necesita el secret `WEB_REPO_TOKEN` en `athlete-data`: un token de acceso limitado a este repositorio, con permiso de escritura en Contents. Se detiene si los datos no son válidos o si hay menos entrenos que en la web. El cron de Actions de este repositorio solo vuelve a desplegar la copia existente; no lee la fuente privada.
+
+Para hacerlo a mano:
 
 1. Lee la fuente completa fuera del proyecto, sin registrar datos brutos. Ejecuta el exportador revisado en un entorno aislado con Node y sin credenciales.
 2. Ejecuta `npm run data:build -- ../athlete-data` y `node scripts/validate-public.mjs`. Ante cualquier error, pérdida inesperada de registros o fuente incompleta, detente.
 3. Si cambia, actualiza exclusivamente `public/data/athlete.json` en master mediante GitHub, comprobando la revisión de partida. El historial de este archivo es público. Nunca añadas los originales.
-4. Comprueba el workflow. Se conserva la configuración existente de Pages, con la rama `gh-pages` y la carpeta raíz. No se requiere deploy key. La publicación espera a la validación del JSON, los tests y el build. El job de publicación recibe únicamente la carpeta compilada y un manifiesto con el SHA público del build. Escribe en `gh-pages` y solicita la construcción explícita a Pages con el `GITHUB_TOKEN` temporal. Si falla algún paso, la versión anterior publicada permanece disponible. La tarea de sincronización comprueba también el resultado de Pages.
+4. Comprueba el workflow. Se conserva la configuración existente de Pages, con la rama `gh-pages` y la carpeta raíz. La publicación espera a la validación del JSON, los tests y el build. El job de publicación recibe únicamente la carpeta compilada y un manifiesto con el SHA público del build. Escribe en `gh-pages` y solicita la construcción explícita a Pages con el `GITHUB_TOKEN` temporal. Si falla algún paso, la versión anterior publicada permanece disponible. La tarea de sincronización comprueba también el resultado de Pages.
 
 La ruta base permanece `/running-stravIA-web/`. Los enlaces usan hash routing (por ejemplo `/#/entrenos?type=running`) para que GitHub Pages los sirva directamente sin un backend ni redirecciones de 404.
 
