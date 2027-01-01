@@ -10,24 +10,32 @@ import * as f from '../domain/format';
 @if(view()==='done'){
 @if(all().length){
 <dl class="tiles"><div><dt>Carreras</dt><dd>{{all().length}}</dd></div><div><dt>Medias</dt><dd>{{halves()}}</dd></div><div><dt>Km compitiendo</dt><dd>{{f.integer(totalKm())}}</dd></div></dl>
+<section class="block"><h2>Resultados</h2>
+  <div class="race-filters">
+    <label class="field">Año<select (change)="year.set($any($event.target).value)"><option value="">Todos</option>@for(y of years();track y){<option [value]="y" [selected]="y===year()">{{y}}</option>}</select></label>
+    <label class="field">Lugar<select (change)="place.set($any($event.target).value)"><option value="">Todos</option>@for(p of places();track p.name){<option [value]="p.name">{{p.name}}</option>}</select></label>
+    <label class="field">Distancia<select (change)="band.set($any($event.target).value)"><option value="">Todas</option><option value="s">Hasta 7 km</option><option value="m">De 7 a 18 km</option><option value="l">Más de 18 km</option></select></label>
+  </div>
+  <p class="note" aria-live="polite">{{rows().length}} de {{all().length}}. Toca una columna para ordenar y desliza para ver más.</p>
+  <div class="race-scroll"><table class="race-table">
+    <thead><tr>@for(c of columns;track c.key){<th scope="col" [attr.aria-sort]="sort().key===c.key?(sort().dir===1?'ascending':'descending'):null"><button type="button" (click)="order(c.key)">{{c.label}}<span aria-hidden="true">{{sort().key===c.key?(sort().dir===1?' ↑':' ↓'):''}}</span></button></th>}</tr></thead>
+    <tbody>@for(r of rows();track r.id){<tr>
+      <th scope="row"><a [routerLink]="['/entrenos',r.id]">{{r.name}}</a></th>
+      <td>{{r.date.slice(8)}} {{f.monthName(r.date).slice(0,3)}} {{r.date.slice(2,4)}}</td>
+      <td class="n">{{r.km===null?'—':f.oneDecimal(r.km)}}</td>
+      <td class="n"><b>{{r.sec===null?'—':f.duration(r.sec)}}</b></td>
+      <td class="n">{{r.pace===null?'—':f.pace(r.pace)}}</td>
+      <td class="n">{{r.climb===null?'—':f.integer(r.climb)+' m'}}</td>
+      <td>{{r.place||'—'}}</td></tr>}
+      @empty{<tr><td [attr.colspan]="columns.length">Ninguna carrera con esos filtros.</td></tr>}</tbody>
+  </table></div>
+</section>
 <section class="block"><h2>En qué meses compites</h2>
   <div class="heat" role="table" aria-label="Carreras por mes y año">
     <div class="heat-row head-row" role="row"><span></span>@for(m of 'EFMAMJJASOND'.split('');track $index){<span role="columnheader">{{m}}</span>}</div>
     @for(r of heat();track r.year){<div class="heat-row" role="row"><button type="button" [attr.aria-pressed]="year()===r.year" (click)="pick(r.year)">{{r.year}}</button>@for(c of r.months;track $index){<i role="cell" [class]="'h'+(c>3?3:c)" [attr.aria-label]="monthNames[$index]+': '+c">{{c||''}}</i>}</div>}
   </div>
-  <p class="note">Toca un año para filtrar la tabla.</p>
-</section>
-<section class="block"><h2>Resultados{{year()?' de '+year():''}}</h2>
-  @if(year()){<button type="button" class="text-button" (click)="year.set('')">Ver todos los años</button>}
-  @for(g of table();track g.year){
-    <table class="results"><caption>{{g.year}}<small>{{g.items.length}} {{g.items.length===1?'carrera':'carreras'}}</small></caption>
-      <thead><tr><th>Fecha</th><th>Carrera</th><th>Km</th><th>Tiempo</th></tr></thead>
-      <tbody>@for(l of g.items;track l.activity.id){<tr>
-        <td class="when"><b>{{l.activity.date.slice(8)}}</b>{{f.monthName(l.activity.date).slice(0,3)}}</td>
-        <th scope="row"><a [routerLink]="['/entrenos',l.activity.id]">{{l.activity.race!.name}}</a>@if(l.activity.race!.place){<small>{{l.activity.race!.place}}</small>}</th>
-        <td class="num">{{l.distanceKm?f.oneDecimal(l.distanceKm):'—'}}</td>
-        <td class="num">{{f.duration(l.durationSec)}}@if(l.distanceKm&&l.durationSec){<small>{{f.pace(l.durationSec/l.distanceKm)}} /km</small>}</td></tr>}</tbody>
-    </table>}
+  <p class="note">Toca un año para verlo en la tabla.</p>
 </section>
 @if(places().length){<section class="block"><h2>Dónde compites</h2>
   <ol class="places">@for(p of places();track p.name){<li><span>{{p.name}}</span><span class="place-track" aria-hidden="true"><i [style.width.%]="p.width"></i></span><b>{{p.n}}</b></li>}</ol>
@@ -64,11 +72,19 @@ export class RacesPage{
   readonly all=computed(()=>this.s.rows().filter(a=>a.race).sort((a,b)=>b.date.localeCompare(a.date)).map(raceResult));
   readonly halves=computed(()=>this.all().filter(r=>(r.distanceKm??0)>=21).length);
   readonly totalKm=computed(()=>this.all().reduce((n,r)=>n+(r.distanceKm??0),0));
-  private readonly years=computed(()=>[...new Set(this.all().map(r=>r.activity.date.slice(0,4)))]);
+  readonly years=computed(()=>[...new Set(this.all().map(r=>r.activity.date.slice(0,4)))]);
   readonly heat=computed(()=>this.years().map(year=>({year,months:this.monthNames.map((_,i)=>this.all().filter(r=>r.activity.date.startsWith(year+'-'+String(i+1).padStart(2,'0'))).length)})));
-  readonly table=computed(()=>this.years().filter(y=>!this.year()||y===this.year()).map(year=>({year,items:this.all().filter(r=>r.activity.date.startsWith(year))})));
   readonly places=computed(()=>{const m=new Map<string,number>();for(const r of this.all()){const p=r.activity.race!.place;if(p)m.set(p,(m.get(p)??0)+1);}
     const rows=[...m].sort((a,b)=>b[1]-a[1]),max=rows[0]?.[1]??1;return rows.map(([name,n])=>({name,n,width:n/max*100}));});
+  readonly place=signal('');readonly band=signal('');
+  readonly columns=[{key:'name',label:'Carrera'},{key:'date',label:'Fecha'},{key:'km',label:'Km'},{key:'sec',label:'Tiempo'},{key:'pace',label:'Ritmo'},{key:'climb',label:'Desnivel'},{key:'place',label:'Lugar'}] as const;
+  readonly sort=signal<{key:'name'|'date'|'km'|'sec'|'pace'|'climb'|'place';dir:1|-1}>({key:'date',dir:-1});
+  order(key:'name'|'date'|'km'|'sec'|'pace'|'climb'|'place'){this.sort.update(s=>({key,dir:s.key===key?(s.dir===1?-1:1):(key==='date'||key==='km'||key==='climb'?-1:1)}));}
+  readonly rows=computed(()=>{const {key,dir}=this.sort(),b=this.band();
+    return this.all().map(r=>({id:r.activity.id,name:r.activity.race!.name,date:r.activity.date,place:r.activity.race!.place??'',km:r.distanceKm,sec:r.durationSec,pace:r.distanceKm&&r.durationSec?r.durationSec/r.distanceKm:null,climb:r.activity.elevationM}))
+      .filter(r=>(!this.year()||r.date.startsWith(this.year()))&&(!this.place()||r.place===this.place())&&(!b||(r.km!==null&&(b==='s'?r.km<7:b==='m'?r.km>=7&&r.km<=18:r.km>18))))
+      .sort((x,y)=>{const i=x[key],j=y[key];if(i===j)return 0;if(i===null||i==='')return 1;if(j===null||j==='')return -1;return (typeof i==='string'?i.localeCompare(j as string,'es'):i-(j as number))*dir;});
+  });
   pick(y:string){this.year.set(this.year()===y?'':y);}
   /** Tramo de tres o más carreras separadas por 16 días como mucho. */
   readonly cluster=computed(()=>{
