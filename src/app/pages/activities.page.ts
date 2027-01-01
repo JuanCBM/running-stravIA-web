@@ -5,12 +5,13 @@ import {DataService} from '../domain/data.service';
 import {ActivityFilters,filterActivities} from '../domain/metrics';
 import {Sport,SPORTS} from '../domain/model';
 import {IconComponent} from '../ui/icon.component';
+import {SubnavComponent} from '../ui/subnav.component';
 import {ActivityRowComponent} from '../ui/activity-row.component';
 const TYPES=['all','running','cycling','strength','walking','other'] as const;
 const SORT=['recent','oldest','distance','pace'] as const;
-@Component({standalone:true,imports:[IconComponent,ActivityRowComponent],template:`
-<header class="page-heading"><div><p class="eyebrow">Diario</p><h1>Entrenos</h1><p>Busca, filtra y recupera cada sesión registrada.</p></div></header>
-<section class="panel filters-panel" aria-label="Filtros de entrenamientos">
+@Component({standalone:true,imports:[SubnavComponent,IconComponent,ActivityRowComponent],template:`
+<h1>Entrenos</h1><rs-subnav/>
+<section class="filters" aria-label="Filtros de entrenamientos">
   <div class="filter-grid">
     <label class="field search-field"><span>Buscar</span><div class="input-wrap"><rs-icon name="search"/><input type="search" placeholder="Nombre o fecha…" [value]="filters().query" (input)="update('q',$any($event.target).value)"></div></label>
     <label class="field"><span>Actividad</span><select aria-label="Actividad" [value]="filters().type" (change)="update('type',$any($event.target).value)"><option value="all">Todos los deportes</option>@for(s of sports;track s){<option [value]="s">{{labels[s]}}</option>}</select></label>
@@ -19,10 +20,10 @@ const SORT=['recent','oldest','distance','pace'] as const;
     <label class="field"><span>Hasta</span><input type="date" [value]="filters().to" (change)="update('to',$any($event.target).value)"></label>
   </div>
   <div class="filter-foot"><p aria-live="polite">{{filtered().length}} {{filtered().length===1?'entrenamiento':'entrenamientos'}}</p><button class="text-button" (click)="clear()">Limpiar filtros</button></div>
-  @if(filters().sort==='pace'){<p class="data-caption">Orden por ritmo registrado, o tiempo/distancia cuando falta. Las sesiones sin ritmo quedan al final.</p>}
+  @if(filters().sort==='pace'){<p class="note">Orden por ritmo registrado, o tiempo/distancia cuando falta. Las sesiones sin ritmo quedan al final.</p>}
   @if(filters().from&&filters().to&&filters().from>filters().to){<p role="alert">La fecha inicial debe ser anterior a la final.</p>}
 </section>
-<section class="panel activity-list" aria-label="Resultados">
+<section class="block" aria-label="Resultados">
   @for(a of visible();track a.id){<rs-activity-row [activity]="a"/>} @empty {<div class="empty-state"><h2>No hay entrenos con estos filtros</h2><p>Prueba otro deporte, fecha o nombre.</p><button class="button" (click)="clear()">Limpiar filtros</button></div>}
   @if(filtered().length>pageSize){
     <div class="pagination"><button class="icon-button" aria-label="Página anterior" [disabled]="page()===1" (click)="go(page()-1)"><rs-icon name="left"/></button><span>Página {{page()}} de {{pageCount()}}</span><button class="icon-button" aria-label="Página siguiente" [disabled]="page()>=pageCount()" (click)="go(page()+1)"><rs-icon name="right"/></button></div>

@@ -38,6 +38,8 @@ Para hacerlo a mano:
 
 La ruta base permanece `/running-stravIA-web/`. Los enlaces usan hash routing (por ejemplo `/#/entrenos?type=running`) para que GitHub Pages los sirva directamente sin un backend ni redirecciones de 404.
 
+Las carreras previstas salen de `planned_races` en `data/goals/<año>.json` del repositorio privado (nombre, fecha, `date_status` `confirmed` o `estimated`, `road` o `trail` y distancias). Solo se publican los nombres revisados en `PLANNED` (`scripts/build-data.mjs`). La web es siempre clara; no tiene modo oscuro.
+
 ## Contrato de publicación
 
 El importador lee sesiones y planes declarados, y los objetivos de competición. Acepta el envoltorio v1 y la variante plana histórica; las métricas ausentes pasan a null. Verifica tipos, unidades y fechas y detiene la publicación si hay datos inválidos. Excluye sesiones explícitamente en curso/no completadas y combina marcas de duplicados declarados sin sumar de nuevo su actividad.
@@ -52,4 +54,4 @@ Los datos históricos son incompletos. El calendario y las comparativas reflejan
 
 - `npm test`: tests unitarios del exportador y funciones puras (privacidad, duplicados, fechas, cálculos, filtros, parciales, plan y marcas).
 - `npm run build:gh-pages`: build de producción y presupuesto de JS inicial por debajo de 150.000 bytes gzip.
-- `npm run test:browser`: navegación y enlaces directos, filtros URL, modo oscuro, teclado, consola y desbordamiento en 320, 390, 768 y 1280 px con datos válidos.
+- `npm run test:browser`: navegación y enlaces directos, filtros URL, gráficas, marcas, teclado, consola y desbordamiento en 320, 390, 768 y 1280 px con datos válidos.

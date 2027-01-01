@@ -79,5 +79,15 @@ test('planned and expressly unfinished sessions are excluded from actual results
 });
 test('unknown event titles omitted; reviewed event has no invented date',()=>{
   const d=normalize({sessions:[session()],goals:[{year:2027,events_of_interest:['Trail Íscar','unexpected personal title']}]});
-  assert.deepEqual(d.events,[{name:'Trail Íscar',date:null}]);
+  assert.deepEqual(d.events,[{name:'Trail Íscar',date:null,dateStatus:null,kind:null,distances:[]}]);
+});
+test('planned races publish only reviewed names, dates and distances',()=>{
+  const race=(over={})=>({name:'La Antigua',date:'2027-05-30',date_status:'estimated',kind:'road',distances:[{distance_km:8,elevation_gain_m:null,note:'private'}],date_source:'private',...over});
+  const run=races=>normalize({sessions:[session()],goals:[{year:2027,events_of_interest:['Trail Íscar'],planned_races:races}]});
+  const d=run([race(),race({name:'unexpected personal title'})]);
+  assert.deepEqual(d.events,[{name:'La Antigua',date:'2027-05-30',dateStatus:'estimated',kind:'road',distances:[{distanceKm:8,elevationM:null}]}]);
+  assert.ok(!JSON.stringify(d).includes('private'));
+  assert.throws(()=>run([race({date:'2027-02-30'})]),/race-date/);
+  assert.throws(()=>run([race({date_status:undefined})]),/date-status/);
+  d.events[0].note='x';assert.throws(()=>assertPublic(d));
 });

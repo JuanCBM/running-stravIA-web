@@ -28,7 +28,7 @@ try{
   assert.ok(detail,'Real split activity required');
   if(screenshots)await mkdir('docs/screenshots',{recursive:true});
   const viewports=[[320,760],[390,844],[768,1024],[1280,900]];
-  const routes=[['','Tu temporada'],['progreso','Progreso'],['entrenos','Entrenos'],['entrenos/'+detail.id,detail.name],['carreras','Carreras y marcas'],['plan','Plan']];
+  const routes=[['','Esta semana'],['progreso','Progreso'],['marcas','Marcas'],['carreras','Carreras '+new Date().getFullYear()],['entrenos','Entrenos'],['entrenos/calendario','Entrenos'],['entrenos/plan','Entrenos'],['entrenos/'+detail.id,detail.name]];
   for(const [width,height] of viewports){
     const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,hasTouch:width<820,colorScheme:'light',locale:'es-ES',timezoneId:'Europe/Madrid',reducedMotion:'reduce'});
     const page=await context.newPage();const errors=[];
@@ -63,28 +63,18 @@ try{
     await page.waitForFunction(()=>!location.hash.includes('?'));
     await page.locator('rs-activity-row a').first().click();await page.waitForURL(/entrenos\/\d/);
     await page.goto(url+'progreso');
-    await page.getByRole('button',{name:'Mensual',exact:true}).click();
-    await page.getByRole('button',{name:'Periodo anterior'}).click();
-    await page.getByRole('button',{name:'Ritmo',exact:true}).click();
-    await page.locator('rs-bar-chart button').first().click();
-    await page.waitForFunction(()=>document.querySelector('rs-bar-chart button')?.getAttribute('aria-pressed')==='true');
-    await page.goto(url);
-    const theme=page.getByRole('button',{name:'Cambiar a modo oscuro'});
-    await theme.click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
-    await page.reload();await page.getByRole('heading',{name:'Tu temporada',exact:true,level:1}).waitFor();
-    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-    // Also verify every route in dark mode.
-    for(const [route,title] of routes){
-      await page.goto(url+route,{waitUntil:'networkidle'});await page.getByRole('heading',{name:title,exact:true,level:1}).waitFor();
-      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.body.scrollWidth<=innerWidth),true,'Dark overflow '+width+' '+route);
-    }
-    if(screenshots&&width===390){await page.goto(url);await page.getByRole('heading',{name:'Tu temporada',exact:true,level:1}).waitFor();await page.screenshot({path:'docs/screenshots/390-inicio-oscuro.jpg',type:'jpeg',quality:88,animations:'disabled'});}
+    await page.getByRole('button',{name:'Todo',exact:true}).click();
+    await page.getByLabel('Medida mensual').selectOption('climb');
+    await page.getByRole('group',{name:/^Forma física y fatiga/}).press('ArrowLeft');
+    await page.goto(url+'marcas');
+    await page.getByRole('button',{name:'Media',exact:true}).click();
+    await page.locator('.records summary').first().click();await page.locator('.top a').first().waitFor();
     if(width===1280){
-      await page.goto(url);await page.reload();await page.getByRole('heading',{name:'Tu temporada',exact:true,level:1}).waitFor();
+      await page.goto(url);await page.reload();await page.getByRole('heading',{name:'Esta semana',exact:true,level:1}).waitFor();
       await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement?.textContent?.trim()),'Saltar al contenido');await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>document.activeElement?.id),'main-content');
     }
     assert.deepEqual(errors,[],'Browser errors at '+width);
-    console.log(width+' px: '+routes.length+' routes × 2 themes, interactions, direct URLs, no horizontal overflow or console errors');
+    console.log(width+' px: '+routes.length+' routes, interactions, direct URLs, no horizontal overflow or console errors');
     await context.close();
   }
 }finally{await browser?.close();await new Promise(ok=>server.close(ok));}
