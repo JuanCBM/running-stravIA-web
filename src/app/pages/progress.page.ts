@@ -1,33 +1,20 @@
 import {Component,computed,inject,signal} from '@angular/core';
 import {SeasonService} from '../domain/season.service';
-import {addDays,dayDifference,monthStart,nextMonth,summarize,within} from '../domain/metrics';
+import {addDays,dayDifference,monday,monthStart,nextMonth,summarize,within} from '../domain/metrics';
 import {ZONES,cumulative,formState,weeks,zoneTimes} from '../domain/training';
 import * as f from '../domain/format';
 import {ChartComponent,Series} from '../ui/chart.component';
 type Measure='km'|'time'|'climb'|'runs';
 @Component({standalone:true,imports:[ChartComponent],template:`
 <h1>Progreso</h1>
-<section class="block"><h2>Carrera a pie por año</h2>
-  <rs-chart label="Kilómetros de carrera por año" [columns]="true" [labels]="yearLabels()" [series]="yearKm()" [axis]="yearTicks()" [format]="kmFormat" [height]="190"/>
-  <table class="ledger"><thead><tr><th>Año</th><th>Salidas</th><th>Km</th><th>Tiempo</th></tr></thead><tbody>@for(y of years();track y.year){<tr><th scope="row">{{y.year}}</th><td class="num">{{f.integer(y.sessions)}}</td><td class="num">{{f.integer(y.distanceKm)}}</td><td>{{f.hours(y.durationSec)}}</td></tr>}</tbody></table>
-  <p class="note">El historial se está importando desde Strava por bloques. Los años antiguos pueden estar incompletos.</p>
-</section>
 <section class="block">
-  <div class="head"><h2>Comparar años</h2><div class="pickers">
-    <label class="pick"><span class="sr">Año</span><select aria-label="Año" (change)="pickA.set(+$any($event.target).value)">@for(y of yearList();track y){<option [value]="y" [selected]="y===yearA()">{{y}}</option>}</select></label>
-    <span>contra</span>
-    <label class="pick"><span class="sr">Año de referencia</span><select aria-label="Año de referencia" (change)="pickB.set(+$any($event.target).value)">@for(y of yearList();track y){<option [value]="y" [selected]="y===yearB()">{{y}}</option>}</select></label>
+  <div class="head"><h2>Por {{unit()==='week'?'semanas':'meses'}}</h2><div class="pickers">
+    <div class="seg" role="group" aria-label="Agrupar por"><button type="button" [attr.aria-pressed]="unit()==='week'" (click)="setUnit('week')">Semana</button><button type="button" [attr.aria-pressed]="unit()==='month'" (click)="setUnit('month')">Mes</button></div>
+    <label class="pick"><span class="sr">Medida</span><select aria-label="Medida" (change)="measure.set($any($event.target).value)"><option value="km">Kilómetros</option><option value="time">Horas</option><option value="climb">Desnivel</option><option value="runs">Carreras</option></select></label>
   </div></div>
-  <rs-chart label="Kilómetros acumulados de los dos años" [labels]="dayLabels()" [series]="compareSeries()" [axis]="yearAxis" [format]="kmFormat" [height]="220"/>
-  <table class="ledger compare"><thead><tr><th>Carrera a pie</th><th>{{yearA()}}</th><th>{{yearB()}}</th></tr></thead><tbody>@for(r of compareRows();track r.name){<tr><th scope="row">{{r.name}}</th><td class="num" [class.best]="r.best===0">{{r.a}}</td><td class="num" [class.best]="r.best===1">{{r.b}}</td></tr>}</tbody></table>
-  <p class="note">@if(partial()){Los dos años se cuentan hasta el mismo día.} En color, la cifra más alta o el ritmo más rápido.</p>
-</section>
-<section class="block">
-  <div class="head"><h2>Meses entre años</h2><label class="pick"><span class="sr">Medida</span><select aria-label="Medida por mes y año" (change)="gridMeasure.set($any($event.target).value)"><option value="km">Kilómetros</option><option value="time">Horas</option><option value="runs">Salidas</option></select></label></div>
-  <div class="grid-scroll"><table class="month-grid"><thead><tr><th scope="col">Mes</th>@for(y of yearList();track y){<th scope="col">{{y}}</th>}</tr></thead><tbody>
-    @for(r of monthGrid();track r.name){<tr><th scope="row">{{r.name}}</th>@for(c of r.cells;track $index){<td [class.best]="c.best" [style.--heat]="c.heat">{{c.text}}</td>}</tr>}
-  </tbody></table></div>
-  <p class="note">Carrera a pie. Cuanto más intenso el color, mayor la cifra. En negrita, el mejor año de cada mes.</p>
+  <rs-chart label="Resumen por periodo" [columns]="true" [labels]="periodLabels()" [series]="periodSeries()" [axis]="periodAxis()" [format]="periodFormat()" [height]="220"/>
+  <table class="ledger"><thead><tr><th>{{unit()==='week'?'Semana':'Mes'}}</th><th>Salidas</th><th>Km</th><th>Tiempo</th><th>Ritmo</th></tr></thead><tbody>@for(p of periodRows();track p.start){<tr><th scope="row">{{p.label}}</th><td class="num">{{p.sum.sessions}}</td><td class="num">{{f.oneDecimal(p.sum.distanceKm)}}</td><td>{{f.hours(p.sum.durationSec)}}</td><td class="num">{{p.sum.paceSecPerKm===null?'—':f.pace(p.sum.paceSecPerKm)}}</td></tr>}</tbody></table>
+  @if(shown()<periods().length){<button type="button" class="button small" (click)="shown.set(shown()+12)">Ver anteriores</button>}
 </section>
 <section class="block">
   <div class="head"><h2>Forma y fatiga</h2><div class="seg" role="group" aria-label="Periodo">@for(r of ranges;track r.days){<button type="button" [attr.aria-pressed]="range()===r.days" (click)="range.set(r.days)">{{r.label}}</button>}</div></div>
@@ -56,19 +43,36 @@ type Measure='km'|'time'|'climb'|'runs';
   <rs-chart label="Kilómetros acumulados por día del año" [labels]="dayLabels()" [series]="yearSeries()" [axis]="yearAxis" [format]="kmFormat" [reference]="s.goal()" referenceName="Objetivo" [height]="240" [start]="dayIndex"/>
   <p class="note">El objetivo se guarda solo en este dispositivo.@if(firstLast();as d){ Los datos de {{s.year-1}} empiezan el {{f.fullDate(d)}}.}</p>
 </section>
-<div class="split">
-<section class="block">
-  <div class="head"><h2>Mes a mes</h2><label class="pick"><span class="sr">Medida</span><select aria-label="Medida mensual" (change)="measure.set($any($event.target).value)"><option value="km">Kilómetros</option><option value="time">Horas</option><option value="climb">Desnivel</option><option value="runs">Carreras</option></select></label></div>
-  <rs-chart label="Resumen por mes" [columns]="true" [labels]="monthLabels()" [series]="monthSeries()" [axis]="monthAxis()" [format]="monthFormat()" [height]="220"/>
-</section>
 <section class="block"><h2>Ritmo medio por mes</h2>
   <rs-chart label="Ritmo medio mensual" [labels]="monthLabels()" [series]="paceSeries()" [axis]="monthAxis()" [format]="paceFormat" [invert]="true" [zero]="false" [step]="15" [height]="220"/>
   <p class="note">Cuanto más arriba, más rápido. Mezcla rodajes, series y carreras.</p>
-</section></div>
+</section>
 <section class="block">
   <div class="head"><h2>Reparto de ritmos</h2><div class="seg" role="group" aria-label="Periodo de ritmos">@for(r of zoneRanges;track r.days){<button type="button" [attr.aria-pressed]="zoneDays()===r.days" (click)="zoneDays.set(r.days)">{{r.label}}</button>}</div></div>
   <ol class="zones">@for(z of zones();track z.name){<li><span>{{z.name}}<small>{{z.range}}</small></span><span class="zone-track" aria-hidden="true"><i [class]="'z'+$index" [style.width.%]="z.width"></i></span><b>{{z.share}} %</b><span class="zone-time">{{f.hours(z.sec)}}</span></li>}</ol>
   <p class="note">Tiempo corriendo en cada ritmo, kilómetro a kilómetro cuando hay parciales.</p>
+</section>
+<section class="block"><h2>Carrera a pie por año</h2>
+  <rs-chart label="Kilómetros de carrera por año" [columns]="true" [labels]="yearLabels()" [series]="yearKm()" [axis]="yearTicks()" [format]="kmFormat" [height]="190"/>
+  <table class="ledger"><thead><tr><th>Año</th><th>Salidas</th><th>Km</th><th>Tiempo</th></tr></thead><tbody>@for(y of years();track y.year){<tr><th scope="row">{{y.year}}</th><td class="num">{{f.integer(y.sessions)}}</td><td class="num">{{f.integer(y.distanceKm)}}</td><td>{{f.hours(y.durationSec)}}</td></tr>}</tbody></table>
+  <p class="note">El historial se está importando desde Strava por bloques. Los años antiguos pueden estar incompletos.</p>
+</section>
+<section class="block">
+  <div class="head"><h2>Comparar años</h2><div class="pickers">
+    <label class="pick"><span class="sr">Año</span><select aria-label="Año" (change)="pickA.set(+$any($event.target).value)">@for(y of yearList();track y){<option [value]="y" [selected]="y===yearA()">{{y}}</option>}</select></label>
+    <span>contra</span>
+    <label class="pick"><span class="sr">Año de referencia</span><select aria-label="Año de referencia" (change)="pickB.set(+$any($event.target).value)">@for(y of yearList();track y){<option [value]="y" [selected]="y===yearB()">{{y}}</option>}</select></label>
+  </div></div>
+  <rs-chart label="Kilómetros acumulados de los dos años" [labels]="dayLabels()" [series]="compareSeries()" [axis]="yearAxis" [format]="kmFormat" [height]="220"/>
+  <table class="ledger compare"><thead><tr><th>Carrera a pie</th><th>{{yearA()}}</th><th>{{yearB()}}</th></tr></thead><tbody>@for(r of compareRows();track r.name){<tr><th scope="row">{{r.name}}</th><td class="num" [class.best]="r.best===0">{{r.a}}</td><td class="num" [class.best]="r.best===1">{{r.b}}</td></tr>}</tbody></table>
+  <p class="note">@if(partial()){Los dos años se cuentan hasta el mismo día.} En color, la cifra más alta o el ritmo más rápido.</p>
+</section>
+<section class="block">
+  <div class="head"><h2>Meses entre años</h2><label class="pick"><span class="sr">Medida</span><select aria-label="Medida por mes y año" (change)="gridMeasure.set($any($event.target).value)"><option value="km">Kilómetros</option><option value="time">Horas</option><option value="runs">Salidas</option></select></label></div>
+  <div class="grid-scroll"><table class="month-grid"><thead><tr><th scope="col">Mes</th>@for(y of yearList();track y){<th scope="col">{{y}}</th>}</tr></thead><tbody>
+    @for(r of monthGrid();track r.name){<tr><th scope="row">{{r.name}}</th>@for(c of r.cells;track $index){<td [class.best]="c.best" [style.--heat]="c.heat">{{c.text}}</td>}</tr>}
+  </tbody></table></div>
+  <p class="note">Carrera a pie. Cuanto más intenso el color, mayor la cifra. En negrita, el mejor año de cada mes.</p>
 </section>`})
 export class ProgressPage{
   readonly s=inject(SeasonService);readonly f=f;readonly state=formState;readonly kmFormat=(n:number)=>f.integer(n)+' km';readonly paceFormat=(n:number)=>f.pace(n);
@@ -125,6 +129,20 @@ export class ProgressPage{
   readonly yearSeries=computed<Series[]>(()=>[{name:String(this.s.year),values:cumulative(this.s.rows(),this.s.year,this.s.today)},{name:String(this.s.year-1),values:cumulative(this.s.rows(),this.s.year-1,this.s.today),tone:'muted'}]);
   readonly firstLast=computed(()=>{const d=this.s.rows().filter(a=>a.type==='running'&&a.date.startsWith(String(this.s.year-1))).map(a=>a.date).sort()[0];return d&&d.slice(5)>'01-31'?d:null;});
   readonly measure=signal<Measure>('km');
+  readonly unit=signal<'week'|'month'>('week');readonly shown=signal(12);
+  setUnit(u:'week'|'month'){this.unit.set(u);this.shown.set(12);}
+  readonly periods=computed(()=>{
+    const u=this.unit(),rows=this.s.rows().filter(a=>a.type==='running'),key=u==='week'?monday:monthStart,next=(d:string)=>u==='week'?addDays(d,7):nextMonth(d);
+    const first=rows.map(a=>a.date).sort()[0]??this.s.today,out=[];
+    for(let d=key(first);d<=this.s.today;d=next(d))out.push({start:d,label:u==='week'?f.weekLabel(d)+' '+d.slice(0,4):f.monthName(d)+' '+d.slice(0,4),sum:summarize(within(rows,d,addDays(next(d),-1)))});
+    return out.reverse();
+  });
+  readonly periodRows=computed(()=>this.periods().slice(0,this.shown()));
+  private readonly chartRows=computed(()=>this.periods().slice(0,this.unit()==='week'?26:24).reverse());
+  readonly periodLabels=computed(()=>this.chartRows().map(p=>p.label));
+  readonly periodAxis=computed(()=>this.unit()==='week'?f.monthAxis(this.chartRows().map(p=>p.start)):Object.fromEntries(this.chartRows().map((p,i)=>[i,f.monthName(p.start).slice(0,1).toUpperCase()])));
+  readonly periodFormat=computed(()=>{const u={km:' km',time:' h',climb:' m',runs:''}[this.measure()];return (n:number)=>f.oneDecimal(n)+u;});
+  readonly periodSeries=computed<Series[]>(()=>{const m=this.measure();return [{name:{km:'Distancia',time:'Tiempo',climb:'Subida',runs:'Carreras'}[m],values:this.chartRows().map(x=>m==='km'?x.sum.distanceKm:m==='time'?x.sum.durationSec/3600:m==='climb'?x.sum.elevationM:x.sum.sessions)}];});
   readonly months=computed(()=>{
     const first=this.s.rows().filter(a=>a.type==='running'&&a.date>=(this.s.year-1)+'-01-01').map(a=>monthStart(a.date)).sort()[0]??monthStart(this.s.today);
     const out=[];for(let m=first;m<=this.s.today;m=nextMonth(m))out.push({start:m,sum:summarize(within(this.s.rows(),m,addDays(nextMonth(m),-1)))});
@@ -132,8 +150,6 @@ export class ProgressPage{
   });
   readonly monthLabels=computed(()=>this.months().map(m=>f.monthName(m.start)+' '+m.start.slice(0,4)));
   readonly monthAxis=computed(()=>Object.fromEntries(this.months().map((m,i)=>[i,f.monthName(m.start).slice(0,1).toUpperCase()])));
-  readonly monthFormat=computed(()=>{const u={km:' km',time:' h',climb:' m',runs:''}[this.measure()];return (n:number)=>f.oneDecimal(n)+u;});
-  readonly monthSeries=computed<Series[]>(()=>{const m=this.measure();return [{name:{km:'Distancia',time:'Tiempo',climb:'Subida',runs:'Carreras'}[m],values:this.months().map(x=>m==='km'?x.sum.distanceKm:m==='time'?x.sum.durationSec/3600:m==='climb'?x.sum.elevationM:x.sum.sessions)}];});
   readonly paceSeries=computed<Series[]>(()=>[{name:'Ritmo',values:this.months().map(x=>x.sum.paceSecPerKm),dots:true}]);
   readonly zoneRanges=[{label:'4 semanas',days:28},{label:'3 meses',days:91},{label:'1 año',days:365}];readonly zoneDays=signal(91);
   readonly zones=computed(()=>{
