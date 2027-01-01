@@ -40,3 +40,10 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Public export is produced only at build time from the private source.
+/public/data/athlete.json
+/.private-data/
+/athlete-data/
+/test-results/
+/playwright-report/

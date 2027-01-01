@@ -1,38 +1,10 @@
-import {Routes} from '@angular/router';
-import {LayoutComponent} from './core/layout/layout/layout.component';
-import {LoginComponent} from './features/auth/login/login.component';
-import {ActivitiesListComponent} from './features/activities/activities-list/activities-list.component';
-import {authGuard} from './core/guards/auth.guard';
-
-export const routes: Routes = [
-  {
-    path: '',
-    component: LayoutComponent,
-    children: [
-      { path: '', redirectTo: 'activities', pathMatch: 'full' },
-      {
-        path: 'activities',
-        component: ActivitiesListComponent,
-        canActivate: [authGuard]
-      }
-    ]
-  },
-  {
-    path: 'auth',
-    children: [
-      { path: 'login', component: LoginComponent }
-    ]
-  },
-  {
-    path: 'strava',
-    children: [
-      { path: 'callback', component: LoginComponent }
-    ]
-  },
-  {
-    path: 'auth-success',
-    component: LoginComponent
-  },
-  // Wildcard route for 404
-  { path: '**', redirectTo: '' }
+import { Routes } from '@angular/router';
+export const routes:Routes=[
+  {path:'',title:'Inicio · Running StravIA',loadComponent:()=>import('./pages/home.page').then(m=>m.HomePage)},
+  {path:'progreso',title:'Progreso · Running StravIA',loadComponent:()=>import('./pages/progress.page').then(m=>m.ProgressPage)},
+  {path:'entrenos',title:'Entrenos · Running StravIA',loadComponent:()=>import('./pages/activities.page').then(m=>m.ActivitiesPage)},
+  {path:'entrenos/:id',title:'Entrenamiento · Running StravIA',loadComponent:()=>import('./pages/detail.page').then(m=>m.DetailPage)},
+  {path:'carreras',title:'Carreras y marcas · Running StravIA',loadComponent:()=>import('./pages/races.page').then(m=>m.RacesPage)},
+  {path:'plan',title:'Plan · Running StravIA',loadComponent:()=>import('./pages/plan.page').then(m=>m.PlanPage)},
+  {path:'**',redirectTo:''}
 ];

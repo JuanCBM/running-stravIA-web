@@ -1,27 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="utf-8">
-  <title>Running StravIA - Track Your Activities</title>
-  <base href="/">
+  <title>Running StravIA · Cuaderno de carrera</title>
+  <base href="/running-stravIA-web/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Running StravIA - Track and analyze your running and walking activities">
-  <meta name="keywords" content="running, walking, activities, tracking, fitness">
-  <meta name="author" content="Running StravIA">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+  <meta name="description" content="Entrenamientos, progreso, carreras y planificación.">
+  <meta name="theme-color" content="#141b17">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
-<body class="mat-typography">
+<body>
   <app-root></app-root>
-  <script>
-    // Recupera la ruta almacenada y navega
-    const redirectPath = sessionStorage.getItem('redirect');
-    if (redirectPath) {
-      sessionStorage.removeItem('redirect');
-      window.history.replaceState(null, '', redirectPath);
-    }
-  </script>
-
 </body>
 </html>
