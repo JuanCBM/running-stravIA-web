@@ -2,7 +2,7 @@ import {Component,computed,inject,signal} from '@angular/core';
 import {RouterLink} from '@angular/router';
 import {SeasonService} from '../domain/season.service';
 import {dayDifference} from '../domain/metrics';
-import {editions,predictRace,raceResult} from '../domain/training';
+import {editions,raceResult} from '../domain/training';
 import {PrepareComponent} from '../ui/prepare.component';
 import * as f from '../domain/format';
 @Component({standalone:true,imports:[RouterLink,PrepareComponent],template:`
@@ -58,17 +58,17 @@ import * as f from '../domain/format';
     <div class="race-date"><strong>{{r.day}}</strong><span>{{f.monthName(r.race.date!)}}</span><span>{{r.race.date!.slice(0,4)}}</span></div>
     <div class="race-body"><h2>{{r.race.name}}</h2>
       <p>Faltan {{r.days}} días. {{r.race.kind==='trail'?'Montaña':'Asfalto o mixto'}}. @if(r.race.dateStatus==='estimated'){<span class="est-tag">Fecha prevista</span>}</p>
-      <ul class="plain-rows">@for(d of r.distances;track d.km){<li><span>{{f.distanceLabel(d.km)}}@if(d.climb){, {{d.climb}} m de subida}</span><span>@if(d.sec){estimado <b>{{f.duration(f.round(d.sec,10))}}</b>, {{f.pace(d.sec/d.km)}} /km}@else{sin estimación}</span></li>}</ul>
+      <ul class="plain-rows">@for(d of r.distances;track d.km){<li><span>{{f.distanceLabel(d.km)}}</span><span>@if(d.climb){{{d.climb}} m de subida}</span></li>}</ul>
       @if(r.past.length){<h3>Tus tiempos</h3><ul class="plain-rows">@for(l of r.past;track l.activity.id){<li><span>{{l.activity.date.slice(0,4)}}@if(l.distanceKm){, {{f.number(f.round(l.distanceKm,.01))}} km}</span><a [routerLink]="['/entrenos',l.activity.id]"><b>{{f.duration(l.durationSec)}}</b></a></li>}</ul>}
     </div>
   </li>}</ol>
-<p class="note">Estimado: fórmula de Riegel sobre tu mejor esfuerzo de los últimos seis meses. En montaña, cada 100 m de subida cuentan como un kilómetro más. «Tus tiempos» son reales.</p>
+
 }@else{<p>No hay carreras próximas guardadas.</p>}
 }`})
 export class RacesPage{
   readonly s=inject(SeasonService);readonly f=f;
   readonly list=computed(()=>this.s.races().map(race=>({race,day:Number(race.date!.slice(8)),days:dayDifference(this.s.today,race.date!),pos:dayDifference(this.s.year+'-01-01',race.date!)/3.65,past:editions(race,this.s.rows()),
-    distances:race.distances.map(d=>({km:d.distanceKm,climb:d.elevationM,sec:predictRace(this.s.rows(),race,d,this.s.today)}))})));
+    distances:race.distances.map(d=>({km:d.distanceKm,climb:d.elevationM}))})));
   readonly view=signal<'done'|'next'|'prep'>('done');readonly year=signal('');
   readonly monthNames=Array.from({length:12},(_,i)=>f.monthName('2000-'+String(i+1).padStart(2,'0')+'-01'));
   readonly all=computed(()=>this.s.rows().filter(a=>a.race).sort((a,b)=>b.date.localeCompare(a.date)).map(raceResult));

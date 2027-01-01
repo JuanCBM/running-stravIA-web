@@ -17,7 +17,7 @@ type Measure='km'|'time'|'climb'|'runs';
     <div class="seg" role="group" aria-label="Agrupar por"><button type="button" [attr.aria-pressed]="unit()==='week'" (click)="setUnit('week')">Semana</button><button type="button" [attr.aria-pressed]="unit()==='month'" (click)="setUnit('month')">Mes</button></div>
     <label class="pick"><span class="sr">Medida</span><select aria-label="Medida" (change)="measure.set($any($event.target).value)"><option value="km">Kilómetros</option><option value="time">Horas</option><option value="climb">Desnivel</option><option value="runs">Carreras</option></select></label>
   </div></div>
-  <rs-chart label="Resumen por periodo" [columns]="true" [labels]="periodLabels()" [series]="periodSeries()" [axis]="periodAxis()" [format]="periodFormat()" [height]="220"/>
+  <rs-chart label="Resumen por periodo" [columns]="true" [labels]="periodLabels()" [series]="periodSeries()" [dates]="periodDates()" [window]="unit()==='week'?26:24" [table]="false" [format]="periodFormat()" [height]="220"/>
   <table class="ledger periods"><thead><tr><th>{{unit()==='week'?'Semana':'Mes'}}</th><th>Salidas</th><th>Km</th><th>Tiempo</th><th>Ritmo</th></tr></thead><tbody>@for(p of periodRows();track p.start){<tr><th scope="row">{{p.label}}</th><td class="num">{{p.sum.sessions}}</td><td class="num">{{f.oneDecimal(p.sum.distanceKm)}}</td><td>{{f.hours(p.sum.durationSec)}}</td><td class="num">{{p.sum.paceSecPerKm===null?'—':f.pace(p.sum.paceSecPerKm)}}</td></tr>}</tbody></table>
   @if(shown()<periods().length){<button type="button" class="button small" (click)="shown.set(shown()+12)">Ver anteriores</button>}
 </section>
@@ -35,21 +35,16 @@ type Measure='km'|'time'|'climb'|'runs';
       @for(l of levels(d.fitness);track l.name){<tr [attr.aria-current]="state(d).label===l.name?'true':null"><th scope="row">{{l.name}}</th><td class="num">{{l.range}}</td><td>{{l.todo}}</td></tr>}
     </tbody></table>
     <p class="note">Los cortes son una guía orientativa de esta web, no un límite médico. El método sigue el modelo de carga y fatiga de Banister. Para de entrenar ante dolor que cambia tu forma de correr, dolor en el pecho, mareo o fiebre, marque lo que marque la gráfica.</p>
-    <rs-chart label="Forma física y fatiga por día" [labels]="fitLabels()" [series]="fitSeries()" [axis]="fitAxis()" [height]="240"/>
+    <rs-chart label="Forma física y fatiga por día" [labels]="fitLabels()" [series]="fitSeries()" [dates]="fitDates()" [window]="range()" [height]="240"/>
     <p class="note">Se calcula con el ritmo y el tiempo de cada carrera. Cien puntos equivalen a una hora a {{f.pace(s.threshold())}} /km. No cuenta la bici ni la fuerza.</p>
   }@else{<p>Hacen falta seis semanas seguidas de entrenos para dibujar esta curva.</p>}
 </section>
 <section class="block"><h2>Carga semanal</h2>
-  <rs-chart label="Carga por semana con margen sugerido" [labels]="weekLabels()" [series]="loadSeries()" [band]="band()" bandName="Margen" [axis]="weekAxis()" [height]="220"/>
+  <rs-chart label="Carga por semana con margen sugerido" [labels]="weekLabels()" [series]="loadSeries()" [band]="band()" bandName="Margen" [dates]="weekDates()" [window]="16" [height]="220"/>
   <p class="note">La franja gris va de 0,8 a 1,3 veces la media de tus cuatro semanas anteriores. Por encima subes demasiado rápido, así que conviene frenar. Por debajo estás descargando.</p>
 </section>
-<section class="block">
-  <div class="head"><h2>{{s.year}} frente a {{s.year-1}}</h2><form class="goal-form" (submit)="saveGoal($event)"><label>Objetivo del año <input name="km" type="number" inputmode="numeric" min="1" max="20000" [value]="s.goal()"> km</label><button class="button small">Guardar</button></form></div>
-  <rs-chart label="Kilómetros acumulados por día del año" [labels]="dayLabels()" [series]="yearSeries()" [axis]="yearAxis" [format]="kmFormat" [reference]="s.goal()" referenceName="Objetivo" [height]="240" [start]="dayIndex"/>
-  <p class="note">El objetivo se guarda solo en este dispositivo.@if(firstLast();as d){ Los datos de {{s.year-1}} empiezan el {{f.fullDate(d)}}.}</p>
-</section>
 <section class="block"><h2>Ritmo medio por mes</h2>
-  <rs-chart label="Ritmo medio mensual" [labels]="monthLabels()" [series]="paceSeries()" [axis]="monthAxis()" [format]="paceFormat" [invert]="true" [zero]="false" [step]="15" [height]="220"/>
+  <rs-chart label="Ritmo medio mensual" [labels]="monthLabels()" [series]="paceSeries()" [dates]="monthDates()" [window]="12" [format]="paceFormat" [invert]="true" [zero]="false" [step]="15" [height]="220"/>
   <p class="note">Cuanto más arriba, más rápido. Mezcla rodajes, series y carreras.</p>
 </section>
 <section class="block">
@@ -58,7 +53,7 @@ type Measure='km'|'time'|'climb'|'runs';
   <p class="note">Tiempo corriendo en cada ritmo, kilómetro a kilómetro cuando hay parciales.</p>
 </section>
 <section class="block"><h2>Carrera a pie por año</h2>
-  <rs-chart label="Kilómetros de carrera por año" [columns]="true" [labels]="yearLabels()" [series]="yearKm()" [axis]="yearTicks()" [format]="kmFormat" [height]="190"/>
+  <rs-chart label="Kilómetros de carrera por año" [columns]="true" [labels]="yearLabels()" [series]="yearKm()" [axis]="yearTicks()" [table]="false" [format]="kmFormat" [height]="190"/>
   <table class="ledger"><thead><tr><th>Año</th><th>Salidas</th><th>Km</th><th>Tiempo</th></tr></thead><tbody>@for(y of years();track y.year){<tr><th scope="row">{{y.year}}</th><td class="num">{{f.integer(y.sessions)}}</td><td class="num">{{f.integer(y.distanceKm)}}</td><td>{{f.hours(y.durationSec)}}</td></tr>}</tbody></table>
   <p class="note">El historial se está importando desde Strava por bloques. Los años antiguos pueden estar incompletos.</p>
 </section>
@@ -88,11 +83,11 @@ export class ProgressPage{
     {name:'Sumando',range:n(1.1)+' a '+n(1.35),todo:'Normal al progresar. Mete un día suave.'},
     {name:'Muy cargado',range:'Más de '+n(1.35),todo:'Baja la carga unos días y descansa.'}];}
   readonly now=computed(()=>this.s.fitness().at(-1));
-  private readonly fit=computed(()=>this.s.fitness().slice(-this.range()));
-  readonly fitLabels=computed(()=>this.fit().map(d=>f.datedLabel(d.date)));readonly fitAxis=computed(()=>f.monthAxis(this.fit().map(d=>d.date)));
+  private readonly fit=computed(()=>this.s.fitness());
+  readonly fitLabels=computed(()=>this.fit().map(d=>f.datedLabel(d.date)));readonly fitDates=computed(()=>this.fit().map(d=>d.date));
   readonly fitSeries=computed<Series[]>(()=>[{name:'Forma física',values:this.fit().map(d=>d.fitness),area:true},{name:'Fatiga',values:this.fit().map(d=>d.fatigue),tone:'second'}]);
-  readonly weeks=computed(()=>weeks(this.s.rows(),this.s.threshold(),this.s.today,16));
-  readonly weekLabels=computed(()=>this.weeks().map(w=>f.weekLabel(w.start)));readonly weekAxis=computed(()=>f.monthAxis(this.weeks().map(w=>w.start)));
+  readonly weeks=computed(()=>weeks(this.s.rows(),this.s.threshold(),this.s.today,Math.max(16,Math.floor(dayDifference(this.s.rows().map(a=>a.date).sort()[0]??this.s.today,this.s.today)/7)+1)));
+  readonly weekLabels=computed(()=>this.weeks().map(w=>f.weekLabel(w.start)));readonly weekDates=computed(()=>this.weeks().map(w=>w.start));
   readonly loadSeries=computed<Series[]>(()=>[{name:'Carga',values:this.weeks().map(w=>w.load),dots:true}]);
   readonly band=computed(()=>this.weeks().map(w=>w.low!==null&&w.high!==null?[w.low,w.high] as [number,number]:null));
   readonly years=computed(()=>[...new Set(this.s.rows().filter(a=>a.type==='running').map(a=>a.date.slice(0,4)))].sort().reverse()
@@ -128,11 +123,8 @@ export class ProgressPage{
     return grid.map((row,i)=>{const top=Math.max(0,...row.map(v=>v??0));
       return {name:f.monthName('2000-'+String(i+1).padStart(2,'0')+'-01').slice(0,3),cells:row.map(v=>({text:v===null?'—':f.integer(v),heat:v===null?0:Math.round(v/max*55),best:v!==null&&v===top}))};});
   });
-  readonly dayIndex=Math.min(364,dayDifference(this.s.year+'-01-01',this.s.today));
   readonly dayLabels=computed(()=>Array.from({length:365},(_,i)=>f.shortDate(addDays(this.s.year+'-01-01',i))));
   readonly yearAxis=f.monthAxis(Array.from({length:365},(_,i)=>addDays(this.s.year+'-01-01',i)));
-  readonly yearSeries=computed<Series[]>(()=>[{name:String(this.s.year),values:cumulative(this.s.rows(),this.s.year,this.s.today)},{name:String(this.s.year-1),values:cumulative(this.s.rows(),this.s.year-1,this.s.today),tone:'muted'}]);
-  readonly firstLast=computed(()=>{const d=this.s.rows().filter(a=>a.type==='running'&&a.date.startsWith(String(this.s.year-1))).map(a=>a.date).sort()[0];return d&&d.slice(5)>'01-31'?d:null;});
   readonly measure=signal<Measure>('km');
   readonly tabs=[{id:'evo',label:'Evolución'},{id:'habits',label:'Hábitos'},{id:'goals',label:'Logros'}];readonly tab=signal('evo');
   readonly unit=signal<'week'|'month'>('week');readonly shown=signal(12);
@@ -144,23 +136,22 @@ export class ProgressPage{
     return out.reverse();
   });
   readonly periodRows=computed(()=>this.periods().slice(0,this.shown()));
-  private readonly chartRows=computed(()=>this.periods().slice(0,this.unit()==='week'?26:24).reverse());
+  private readonly chartRows=computed(()=>[...this.periods()].reverse());
   readonly periodLabels=computed(()=>this.chartRows().map(p=>p.label));
-  readonly periodAxis=computed(()=>this.unit()==='week'?f.monthAxis(this.chartRows().map(p=>p.start)):Object.fromEntries(this.chartRows().map((p,i)=>[i,f.monthName(p.start).slice(0,1).toUpperCase()])));
+  readonly periodDates=computed(()=>this.chartRows().map(p=>p.start));
   readonly periodFormat=computed(()=>{const u={km:' km',time:' h',climb:' m',runs:''}[this.measure()];return (n:number)=>f.oneDecimal(n)+u;});
   readonly periodSeries=computed<Series[]>(()=>{const m=this.measure();return [{name:{km:'Distancia',time:'Tiempo',climb:'Subida',runs:'Carreras'}[m],values:this.chartRows().map(x=>m==='km'?x.sum.distanceKm:m==='time'?x.sum.durationSec/3600:m==='climb'?x.sum.elevationM:x.sum.sessions)}];});
   readonly months=computed(()=>{
-    const first=this.s.rows().filter(a=>a.type==='running'&&a.date>=(this.s.year-1)+'-01-01').map(a=>monthStart(a.date)).sort()[0]??monthStart(this.s.today);
+    const first=this.s.rows().filter(a=>a.type==='running').map(a=>monthStart(a.date)).sort()[0]??monthStart(this.s.today);
     const out=[];for(let m=first;m<=this.s.today;m=nextMonth(m))out.push({start:m,sum:summarize(within(this.s.rows(),m,addDays(nextMonth(m),-1)))});
-    return out.slice(-12);
+    return out;
   });
   readonly monthLabels=computed(()=>this.months().map(m=>f.monthName(m.start)+' '+m.start.slice(0,4)));
-  readonly monthAxis=computed(()=>Object.fromEntries(this.months().map((m,i)=>[i,f.monthName(m.start).slice(0,1).toUpperCase()])));
+  readonly monthDates=computed(()=>this.months().map(m=>m.start));
   readonly paceSeries=computed<Series[]>(()=>[{name:'Ritmo',values:this.months().map(x=>x.sum.paceSecPerKm),dots:true}]);
   readonly zoneRanges=[{label:'4 semanas',days:28},{label:'3 meses',days:91},{label:'1 año',days:365}];readonly zoneDays=signal(91);
   readonly zones=computed(()=>{
     const t=this.s.threshold(),z=zoneTimes(within(this.s.rows(),addDays(this.s.today,1-this.zoneDays()),this.s.today),t),sum=z.reduce((a,b)=>a+b,0),max=Math.max(1,...z);
     return ZONES.map((x,i)=>({name:x.name,sec:z[i],share:sum?Math.round(z[i]/sum*100):0,width:z[i]/max*100,range:x.to===Infinity?'más lento de '+f.pace(x.from*t):x.from===0?'más rápido de '+f.pace(x.to*t):f.pace(x.from*t)+' a '+f.pace(x.to*t)}));
   });
-  saveGoal(e:Event){e.preventDefault();this.s.setGoal(Number(new FormData(e.target as HTMLFormElement).get('km')));}
 }

@@ -4,9 +4,7 @@ import {monday,recordedPace} from '../domain/metrics';
 import {HALF,weekStreak} from '../domain/training';
 import {best,longestStreak,milestones} from '../domain/fun';
 import * as f from '../domain/format';
-import {JourneyComponent} from './journey.component';
-@Component({selector:'rs-achievements',standalone:true,imports:[JourneyComponent],template:`
-<section class="block"><h2>Tu viaje</h2><rs-journey [km]="marks().total"/></section>
+@Component({selector:'rs-achievements',standalone:true,imports:[],template:`
 <section class="block"><h2>Rachas</h2><dl class="tiles"><div><dt>Semanas seguidas ahora</dt><dd>{{streak()}}</dd></div><div><dt>Tu récord de semanas</dt><dd>{{longest()}}</dd></div><div><dt>Carreras oficiales</dt><dd>{{races()}}</dd></div></dl></section>
 <section class="block"><h2>Medallas</h2><ul class="medals">@for(m of medals();track m.name){<li><span>{{m.icon}}</span><div><small>{{m.name}}</small><b>{{m.value}}</b><small>{{m.when}}</small></div></li>}</ul></section>
 <section class="block"><h2>Hitos de kilómetros</h2>@if(marks().next;as n){<p class="lead">Siguiente: <b>{{f.integer(n)}} km</b>, te faltan {{f.integer(n-marks().total)}}.</p>}
