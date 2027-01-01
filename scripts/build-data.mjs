@@ -24,6 +24,13 @@ const EVENTS = new Map([
 // Carreras previstas: nombres revisados, uno a uno.
 const PLANNED = new Set(['Carrera de las Familias','Trail Castillo de Íscar','Ríos de Luz','Trail Tren Burra','Universidad de Valladolid',
   'Arroyada Trail','La Antigua','Trail Los Cortados','Media Maratón de Valladolid']);
+// Candidatas guardadas una por fichero: nombre del repo -> nombre público revisado.
+const CANDIDATES = new Map([
+  ...['Carrera Inclusiva ASPAYM Castilla y León','Carrera Popular Pedestre Virgen del Villar','Cross Popular e Inclusivo Fuensaldaña',
+    'Fiesta Multicolor de Cabezón de Pisuerga','Legua Popular Ciudad de Valladolid','Legua Real Nocturna de Tordesillas',
+    'Trail Los Cortados','Triatlón Sprint de Dueñas','Triatlón Sprint de Valladolid'].map(n=>[n,n]),
+  ['Media Maratón Ciudad de Valladolid','Media Maratón de Valladolid'],['Cross Contiendas Club Raqueta','Cross Contiendas'],
+]);
 const SPORT_LABELS = { running:'Carrera', cycling:'Bicicleta', strength:'Fuerza', walking:'Caminata', other:'Otro entrenamiento' };
 const TRAINING_LABELS = new Map(Object.entries({
   intervals:'Series', intervals_10x2min:'Series', intervals_5x1000:'Series', intervals_3x2000:'Series',
@@ -56,7 +63,7 @@ const PHASE = new Map(Object.entries({
 const MARK_DIST = { half_marathon_seconds:21.0975, twenty_km_seconds:20, ten_miles_seconds:16.09344 };
 const SPORT = new Set(Object.keys(SPORT_LABELS));
 const NAMES = new Set([...Object.values(SPORT_LABELS), ...TRAINING_LABELS.values(), ...Array.from(RACES.values(), x=>x[0]), '10 km de Ávila']);
-const EVENT_NAMES = new Set([...EVENTS.values(),...PLANNED]);
+const EVENT_NAMES = new Set([...EVENTS.values(),...PLANNED,...CANDIDATES.values()]);
 const PHASE_NAMES = new Set([...PHASE.values(),'Bloque']);
 const STATUS = new Set(['confirmed','proposal','programmed','unverified']);
 const SCHEMA = 2;
@@ -234,7 +241,8 @@ export function normalize({sessions, standalonePlans=[], goals=[]}){
     if(index>=0)plans.splice(index,1,p);else plans.push(p);
   }
   const events=[];
-  for(const g of goals){
+  const single=g=>obj(g)&&g.events_of_interest===undefined&&typeof g.name==='string'&&g.status==='candidate';
+  for(const g of goals.filter(g=>!single(g))){
     if(!obj(g)||!Number.isInteger(g.year)||!Array.isArray(g.events_of_interest))fail('invalid-goals');
 if(g.planned_races!==undefined){
       if(!Array.isArray(g.planned_races))fail('invalid-planned-races');
@@ -242,6 +250,15 @@ if(g.planned_races!==undefined){
       continue;
     }
     for(const name of g.events_of_interest){const reviewed=EVENTS.get(name);if(reviewed&&!events.some(e=>e.name===reviewed))events.push({name:reviewed,date:null,dateStatus:null,kind:null,distances:[]});}
+  }
+  // Al final, para no duplicar las que ya están en el listado anual.
+  for(const g of goals.filter(single)){
+    const name=CANDIDATES.get(g.name);
+    if(!name||events.some(e=>e.name===name))continue;
+    if(g.date!=null&&!validDate(g.date))fail('invalid-race-date');
+    const km=num(g.distance_km,'race-distance',{positive:true});
+    events.push({name,date:g.date??null,dateStatus:g.date==null?null:g.verification==='confirmed'?'confirmed':'estimated',
+      kind:null,distances:km===null?[]:[{distanceKm:km,elevationM:null}]});
   }
   if(!activities.length)fail('no-publishable-activities');
   const data={schemaVersion:SCHEMA,activities,plans:plans.sort((a,b)=>a.date.localeCompare(b.date)),events};
