@@ -32,21 +32,60 @@ jobs:
       - run: npm test
       - run: npm run build:gh-pages
       - run: node scripts/validate-public.mjs dist/running-strav-ia-web/browser/data/athlete.json
-      - uses: actions/upload-pages-artifact@v4
+      - name: Record public build revision
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        run: printf '{"sourceCommit":"%s"}\n' "$GITHUB_SHA" > dist/running-strav-ia-web/browser/release.json
+      - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
         with:
+          name: running-stravia-public
           path: dist/running-strav-ia-web/browser
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
   deploy:
     needs: verify
-    permissions:
-      pages: write
-      id-token: write
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: write
+      pages: write
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: published
+          persist-credentials: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: running-stravia-public
+          path: release
+      - name: Publish only the validated artifact to gh-pages
+        id: publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f release/index.html
+          test -f release/data/athlete.json
+          test -f release/.nojekyll
+          test "$(jq -r '.sourceCommit' release/release.json)" = "$GITHUB_SHA"
+          if ! test "$(git -C published ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"; then
+            echo "A newer master revision exists. Skipping stale publication."
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          rsync -a --delete --exclude='.git/' release/ published/
+          git -C published add -A
+          if ! git -C published diff --cached --quiet; then
+            git -C published -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publica Running StravIA desde $GITHUB_SHA"
+            git -C published push origin HEAD:refs/heads/gh-pages
+          fi
+          echo "current=true" >> "$GITHUB_OUTPUT"
+      # A push made with GITHUB_TOKEN does not itself trigger a Pages build.
+      # Explicitly request the build of the existing branch-based Pages site.
+      - name: Request GitHub Pages build
+        if: steps.publish.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent

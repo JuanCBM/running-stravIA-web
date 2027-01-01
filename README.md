@@ -32,7 +32,7 @@ Al registrar un entrenamiento en athlete-data, ejecuta la sincronización de inm
 1. Lee la fuente completa fuera del proyecto, sin registrar datos brutos. Ejecuta el exportador revisado en un entorno aislado con Node y sin credenciales.
 2. Ejecuta `npm run data:build -- ../athlete-data` y `node scripts/validate-public.mjs`. Ante cualquier error, pérdida inesperada de registros o fuente incompleta, detente.
 3. Si cambia, actualiza exclusivamente `public/data/athlete.json` en master mediante GitHub, comprobando la revisión de partida. El historial de este archivo es público. Nunca añadas los originales.
-4. Comprueba el workflow. GitHub Pages debe usar GitHub Actions como fuente. No se requiere deploy key. La publicación espera a la validación del JSON, los tests y el build. Solo se sube la carpeta compilada.
+4. Comprueba el workflow. Se conserva la configuración existente de Pages, con la rama `gh-pages` y la carpeta raíz. No se requiere deploy key. La publicación espera a la validación del JSON, los tests y el build. El job de publicación recibe únicamente la carpeta compilada y un manifiesto con el SHA público del build. Escribe en `gh-pages` y solicita la construcción explícita a Pages con el `GITHUB_TOKEN` temporal. Si falla algún paso, la versión anterior publicada permanece disponible. La tarea de sincronización comprueba también el resultado de Pages.
 
 La ruta base permanece `/running-stravIA-web/`. Los enlaces usan hash routing (por ejemplo `/#/entrenos?type=running`) para que GitHub Pages los sirva directamente sin un backend ni redirecciones de 404.
 
