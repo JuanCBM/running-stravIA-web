@@ -178,6 +178,13 @@ function itemsOf(o) {
   if(typeof o.type!=='string'||typeof o.status!=='string')fail('invalid-legacy-session');
   return [o];
 }
+// Kilómetros totales por par: lo que llevaba al cierre de la foto fija más lo sumado después.
+function lifeOf(shoes,worn){
+  if(shoes===null)return [];
+  const life=new Map(shoes.shoes.map(s=>[s.name,{name:s.name,km:s.life_km??s.km,retired:s.retired===true}]));
+  for(const [key,km] of worn){const name=key.split('|')[1],s=life.get(name)??{name,km:0,retired:false};s.km+=km;life.set(name,s);}
+  return [...life.values()].map(s=>({...s,km:Math.round(s.km*100)/100}));
+}
 export function normalize({sessions, standalonePlans=[], goals=[], catalog=null, shoes=null}){
   const races=catalogOf(catalog);
   if(!Array.isArray(sessions)||!sessions.length)fail('no-sessions');
@@ -254,7 +261,8 @@ export function normalize({sessions, standalonePlans=[], goals=[], catalog=null,
   if(!activities.length)fail('no-publishable-activities');
   const data={schemaVersion:SCHEMA,activities,plans:plans.sort((a,b)=>a.date.localeCompare(b.date)),events,
     shoes:shoes===null?[]:[...shoes.shoes.map(s=>({name:s.name,year:shoes.year,km:s.km})),
-      ...[...worn].map(([key,km])=>{const [year,name]=key.split('|');return {name,year:Number(year),km:Math.round(km*100)/100};})]};
+      ...[...worn].map(([key,km])=>{const [year,name]=key.split('|');return {name,year:Number(year),km:Math.round(km*100)/100};})],
+    shoeLife:lifeOf(shoes,worn)};
   assertPublic(data);
   return data;
 }
@@ -266,8 +274,9 @@ function array(v){if(!Array.isArray(v))fail('public-schema-array');return v;}
 function safeDate(v){if(!validDate(v))fail('public-schema-date');}
 function safePair(v){if(v!==null&&(!Array.isArray(v)||v.length!==2||v.some(x=>x===null||!isN(x,{positive:true}))||v[0]>v[1]))fail('public-schema-range');}
 export function assertPublic(d){
-  exact(d,['schemaVersion','activities','plans','events','shoes']);if(d.schemaVersion!==SCHEMA)fail('public-schema-version');
+  exact(d,['schemaVersion','activities','plans','events','shoes','shoeLife']);if(d.schemaVersion!==SCHEMA)fail('public-schema-version');
   for(const s of array(d.shoes)){exact(s,['name','year','km']);if(!safeName(s.name)||!Number.isInteger(s.year)||s.km===null||!isN(s.km,{positive:true}))fail('public-shoe');}
+  for(const s of array(d.shoeLife)){exact(s,['name','km','retired']);if(!safeName(s.name)||typeof s.retired!=='boolean'||s.km===null||!isN(s.km,{positive:true}))fail('public-shoe-life');}
   const ids=new Set();
   for(const a of array(d.activities)){
     exact(a,['id','date','type','name','distanceKm','durationSec','paceSecPerKm','elevationM','splits','race','marks']);

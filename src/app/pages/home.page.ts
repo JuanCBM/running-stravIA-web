@@ -3,6 +3,7 @@ import {RouterLink} from '@angular/router';
 import {SeasonService} from '../domain/season.service';
 import {dayDifference} from '../domain/metrics';
 import {formState,weekStreak,weeks} from '../domain/training';
+import {newsFor} from '../domain/news';
 import * as f from '../domain/format';
 import {ChartComponent} from '../ui/chart.component';
 import {ActivityRowComponent} from '../ui/activity-row.component';
@@ -11,6 +12,7 @@ import {ActivityRowComponent} from '../ui/activity-row.component';
   <svg viewBox="0 0 120 120" class="ring" role="img" [attr.aria-label]="f.integer(s.thisYear().distanceKm)+' de '+f.integer(s.goal())+' kilómetros'"><circle cx="60" cy="60" r="52"/><circle class="done" cx="60" cy="60" r="52" pathLength="100" [style.stroke-dasharray]="cap(s.thisYear().distanceKm/s.goal()*100)+' 100'"/><text x="60" y="60">{{f.integer(s.thisYear().distanceKm)}}</text><text class="sub" x="60" y="80">de {{f.integer(s.goal())}} km</text></svg>
   <div><h2>Objetivo {{s.year}}</h2><p><b>{{f.integer(abs(pace()))}} km {{pace()>=0?'por delante':'por detrás'}}</b> del ritmo necesario.</p><p class="note">{{f.km(perWeek())}} km por semana bastan para llegar.</p></div>
 </section>
+@if(news().length){<section class="block"><h2>Novedades</h2><ul class="news">@for(n of news();track n.title){<li><a [routerLink]="n.link"><span aria-hidden="true">{{n.icon}}</span><span><b>{{n.title}}</b><small>{{n.text}}</small></span></a></li>}</ul></section>}
 <div class="split">
   <section class="block">
     <h1>Esta semana</h1>
@@ -61,6 +63,7 @@ export class HomePage{
   readonly onThisDay=computed(()=>this.s.rows().filter(a=>a.type==='running'&&a.date.slice(5)===this.s.today.slice(5)&&a.date<this.s.today).sort((a,b)=>b.date.localeCompare(a.date)));
   readonly pace=computed(()=>this.s.thisYear().distanceKm-this.s.goal()*(dayDifference(this.s.year+'-01-01',this.s.today)+1)/365);
   saveGoal(e:Event){e.preventDefault();this.s.setGoal(Number(new FormData(e.target as HTMLFormElement).get('km')));}
+  readonly news=computed(()=>newsFor(this.s.rows(),this.s.today,this.s.goal(),this.s.shoes()));
   abs(n:number){return Math.abs(n);}
   cap(n:number){return Math.max(0,Math.min(100,n));}
 }

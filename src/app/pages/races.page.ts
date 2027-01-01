@@ -4,6 +4,7 @@ import {SeasonService} from '../domain/season.service';
 import {dayDifference} from '../domain/metrics';
 import {editions,raceResult} from '../domain/training';
 import {SwipeDirective} from '../ui/swipe.directive';
+import {raceSlug} from '../domain/news';
 import {PrepareComponent} from '../ui/prepare.component';
 import * as f from '../domain/format';
 @Component({standalone:true,imports:[RouterLink,PrepareComponent,SwipeDirective],template:`
@@ -23,13 +24,13 @@ import * as f from '../domain/format';
   <div class="race-tools"><div class="seg" role="group" aria-label="Formato"><button type="button" [attr.aria-pressed]="!table()" (click)="table.set(false)">Dorsales</button><button type="button" [attr.aria-pressed]="table()" (click)="table.set(true)">Tabla</button></div>
     <select aria-label="Ordenar" (change)="sortBy($any($event.target).value)"><option value="date:-1">Recientes</option><option value="date:1">Antiguas</option><option value="pace:1">Más rápidas</option><option value="km:-1">Más largas</option><option value="climb:-1">Más desnivel</option></select></div>
   <p class="note" aria-live="polite">{{rows().length}} de {{all().length}} carreras.</p>
-  @if(!table()){<ul class="bibs">@for(r of rows().slice(0,bibs());track r.id){<li><a [routerLink]="['/entrenos',r.id]"><span class="bib-top">{{r.date.slice(8)}} {{f.monthName(r.date).slice(0,3)}} {{r.date.slice(0,4)}}@if(r.place){ en {{r.place}}}</span><b class="bib-time">{{r.sec===null?'—':f.duration(r.sec)}}</b><span class="bib-name">{{r.name}}</span><span class="bib-data">{{r.km===null?'—':f.oneDecimal(r.km)+' km'}}<i>{{r.pace===null?'':f.pace(r.pace)+' /km'}}</i><i>{{r.climb===null?'':'+'+f.integer(r.climb)+' m'}}</i></span></a></li>}@empty{<li>Ninguna carrera con esos filtros.</li>}</ul>
+  @if(!table()){<ul class="bibs">@for(r of rows().slice(0,bibs());track r.id){<li><a [routerLink]="['/carreras',slug(r.name)]"><span class="bib-top">{{r.date.slice(8)}} {{f.monthName(r.date).slice(0,3)}} {{r.date.slice(0,4)}}@if(r.place){ en {{r.place}}}</span><b class="bib-time">{{r.sec===null?'—':f.duration(r.sec)}}</b><span class="bib-name">{{r.name}}</span><span class="bib-data">{{r.km===null?'—':f.oneDecimal(r.km)+' km'}}<i>{{r.pace===null?'':f.pace(r.pace)+' /km'}}</i><i>{{r.climb===null?'':'+'+f.integer(r.climb)+' m'}}</i></span>@if(r.times>1){<span class="bib-times">La has corrido {{r.times}} veces</span>}</a></li>}@empty{<li>Ninguna carrera con esos filtros.</li>}</ul>
   @if(bibs()<rows().length){<button type="button" class="button secondary" (click)="bibs.set(bibs()+6)">Ver más carreras</button>}}
   @else{
   <div class="race-scroll"><table class="race-table">
     <thead><tr>@for(c of columns;track c.key){<th scope="col" [attr.aria-sort]="sort().key===c.key?(sort().dir===1?'ascending':'descending'):null"><button type="button" (click)="order(c.key)">{{c.label}}<span aria-hidden="true">{{sort().key===c.key?(sort().dir===1?' ↑':' ↓'):''}}</span></button></th>}</tr></thead>
     <tbody>@for(r of rows();track r.id){<tr>
-      <th scope="row"><a [routerLink]="['/entrenos',r.id]">{{r.name}}</a></th>
+      <th scope="row"><a [routerLink]="['/carreras',slug(r.name)]">{{r.name}}</a></th>
       <td>{{r.date.slice(8)}} {{f.monthName(r.date).slice(0,3)}} {{r.date.slice(2,4)}}</td>
       <td class="n">{{r.km===null?'—':f.oneDecimal(r.km)}}</td>
       <td class="n"><b>{{r.sec===null?'—':f.duration(r.sec)}}</b></td>
@@ -90,11 +91,11 @@ export class RacesPage{
   readonly sort=signal<{key:'name'|'date'|'km'|'sec'|'pace'|'climb'|'place';dir:1|-1}>({key:'date',dir:-1});
   order(key:'name'|'date'|'km'|'sec'|'pace'|'climb'|'place'){this.sort.update(s=>({key,dir:s.key===key?(s.dir===1?-1:1):(key==='date'||key==='km'||key==='climb'?-1:1)}));}
   readonly rows=computed(()=>{const {key,dir}=this.sort(),b=this.band();
-    return this.all().map(r=>({id:r.activity.id,name:r.activity.race!.name,date:r.activity.date,place:r.activity.race!.place??'',km:r.distanceKm,sec:r.durationSec,pace:r.distanceKm&&r.durationSec?r.durationSec/r.distanceKm:null,climb:r.activity.elevationM}))
+    return this.all().map(r=>({id:r.activity.id,name:r.activity.race!.name,date:r.activity.date,place:r.activity.race!.place??'',km:r.distanceKm,sec:r.durationSec,pace:r.distanceKm&&r.durationSec?r.durationSec/r.distanceKm:null,climb:r.activity.elevationM,times:this.all().filter(x=>x.activity.race!.name===r.activity.race!.name).length}))
       .filter(r=>(!this.year()||r.date.startsWith(this.year()))&&(!this.place()||r.place===this.place())&&(!b||(r.km!==null&&(b==='s'?r.km<7:b==='m'?r.km>=7&&r.km<=18:r.km>18))))
       .sort((x,y)=>{const i=x[key],j=y[key];if(i===j)return 0;if(i===null||i==='')return 1;if(j===null||j==='')return -1;return (typeof i==='string'?i.localeCompare(j as string,'es'):i-(j as number))*dir;});
   });
-  readonly table=signal(false);readonly bibs=signal(6);
+  readonly slug=raceSlug;readonly table=signal(false);readonly bibs=signal(6);
   sortBy(v:string){const [key,dir]=v.split(':');this.sort.set({key:key as 'date'|'pace'|'km'|'climb',dir:dir==='1'?1:-1});}
   slide(d:number){const v=['done','next','prep'] as const,i=v.indexOf(this.view())+d;if(v[i])this.view.set(v[i]);}
   pick(y:string){this.year.set(this.year()===y?'':y);}

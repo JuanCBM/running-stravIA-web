@@ -5,7 +5,11 @@ import {weekday} from '../domain/fun';
 import * as f from '../domain/format';
 import {BarsComponent} from './bars.component';
 @Component({selector:'rs-habits',standalone:true,imports:[BarsComponent],template:`
-@if(s.data().shoes?.length){<section class="block"><div class="head"><h2>Zapatillas</h2><label class="pick"><span class="sr">Año</span><select aria-label="Año de las zapatillas" (change)="shoeYear.set(+$any($event.target).value)">@for(y of shoeYears();track y){<option [value]="y" [selected]="y===shoeYearShown()">{{y}}</option>}</select></label></div>
+@if(s.shoes().length){<section class="block"><h2>Desgaste de zapatillas</h2><ul class="wear">@for(z of s.shoes();track z.name){<li [class]="z.state">
+  <p><b>{{z.name}}</b><span>{{f.integer(z.km)}} de {{f.integer(z.limit)}} km</span></p><div class="meter" aria-hidden="true"><i [style.width.%]="z.share>1?100:z.share*100"></i></div>
+  <div class="wear-foot"><span>{{z.state==='over'?'Toca cambiarlas':z.state==='soon'?'Ve pensando en relevo, quedan '+f.integer(z.left)+' km':'Quedan '+f.integer(z.left)+' km'}}</span><label>Límite <input type="number" inputmode="numeric" min="100" max="3000" step="50" [value]="z.limit" (change)="s.setLimit(z.name,+$any($event.target).value)"> km</label></div></li>}</ul>
+  <p class="note">Total de cada par desde que lo estrenaste. El límite es orientativo, lo pones tú y se guarda en este dispositivo.</p></section>}
+@if(s.data().shoes?.length){<section class="block"><div class="head"><h2>Zapatillas por año</h2><label class="pick"><span class="sr">Año</span><select aria-label="Año de las zapatillas" (change)="shoeYear.set(+$any($event.target).value)">@for(y of shoeYears();track y){<option [value]="y" [selected]="y===shoeYearShown()">{{y}}</option>}</select></label></div>
   <div class="shoes"><rs-bars [bars]="shoes()"/></div>
   <p class="note">@if(shoeYearShown()===snapshot()){Foto fija sacada de Strava el 1 de enero de 2027.}@else{Se suma sola con cada entreno que lleve zapatilla anotada.@if(missing()>0){ Hay {{f.oneDecimal(missing())}} km sin zapatilla.}}</p></section>}
 <section class="block"><div class="head"><h2>Constancia</h2><label class="pick"><span class="sr">Año</span><select aria-label="Año del calendario" (change)="year.set($any($event.target).value)">@for(y of years();track y){<option [value]="y" [selected]="y===year()">{{y}}</option>}</select></label></div>
@@ -14,8 +18,6 @@ import {BarsComponent} from './bars.component';
 <section class="block"><h2>Qué día corres más</h2><rs-bars [bars]="days()"/></section>
 <section class="block"><h2>En qué mes vas más rápido</h2><rs-bars [bars]="months()"/><p class="note">Ritmo medio de todos los años. La barra más larga es el mes más rápido.</p></section>
 <section class="block"><h2>Cuánto sueles correr</h2><rs-bars [bars]="sizes()"/></section>
-<section class="block"><h2>Subiendo montañas</h2><p class="journey-km">{{f.integer(climb())}} <small>m de desnivel</small></p>
-  <p>Equivale a subir <b>{{f.oneDecimal(climb()/3715)}} veces el Teide</b> desde el mar, o {{f.oneDecimal(climb()/8849)}} Everest.</p><p class="note">Solo cuentan las salidas con desnivel registrado.</p></section>
 <section class="block"><h2>Otros deportes</h2>
   <table class="ledger periods"><thead><tr><th>Año</th><th>Carrera</th><th>Bici</th><th>Fuerza</th><th>Andar</th></tr></thead><tbody>@for(r of sports();track r.year){<tr><th scope="row">{{r.year}}</th>@for(v of r.values;track $index){<td class="num">{{v}}</td>}</tr>}</tbody></table>
   <p class="note">Número de sesiones.</p></section>`})
@@ -41,6 +43,5 @@ export class HabitsComponent{
     const slow=Math.max(...rows.map(r=>r.pace!)),fast=Math.min(...rows.map(r=>r.pace!));
     return rows.map(r=>({name:r.name,value:slow===fast?1:.25+.75*(slow-r.pace!)/(slow-fast),text:f.pace(r.pace)}));});
   readonly sizes=computed(()=>([['Menos de 5 km',0,5],['5 a 8 km',5,8],['8 a 12 km',8,12],['12 a 18 km',12,18],['18 km o más',18,1e9]] as const).map(([name,a,b])=>{const n=this.runs().filter(x=>x.distanceKm!==null&&x.distanceKm>=a&&x.distanceKm<b).length;return {name,value:n,text:String(n)};}));
-  readonly climb=computed(()=>summarize(this.runs()).elevationM);
   readonly sports=computed(()=>this.years().map(year=>{const r=within(this.s.rows(),year+'-01-01',year+'-12-31');return {year,values:(['running','cycling','strength','walking'] as const).map(t=>r.filter(a=>a.type===t).length)};}));
 }
