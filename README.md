@@ -4,7 +4,7 @@ Cuaderno público de rendimiento deportivo. Angular 19, componentes standalone, 
 
 ## Desarrollo
 
-Node.js 22, npm y un checkout **privado mantenido fuera del directorio web**.
+Node.js 22 (npm 10, como GitHub Actions) y un checkout **privado mantenido fuera del directorio web**. Si cambian las dependencias, actualiza el lockfile con npm 10 y comprueba `npm ci` desde una instalación limpia: npm 11 puede resolver de otra manera dependencias peer opcionales.
 
 ```bash
 npm ci
