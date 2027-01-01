@@ -1,1 +1,0 @@
-var e={running:"Running",cycling:"Bicicleta",strength:"Fuerza",walking:"Caminata",other:"Otros"},n={confirmed:"Confirmado",proposal:"Propuesta",programmed:"Programado",unverified:"Sin confirmar"};export{e as a,n as b};
